@@ -1,6 +1,10 @@
-import asyncio, httpx, orjson
+import asyncio
+
+import httpx
+import orjson
+
 from harness.models.gateway import Gateway
-from harness.tools import builtin
+from harness.tools import builtin  # noqa: F401  (registers tools on import)
 from harness.tools.registry import registry
 
 SSE = [
