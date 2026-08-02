@@ -61,12 +61,12 @@ export class HarnessClient {
     this.send({ type: "chat", text, model });
   }
 
-  listDir(path: string): void {
-    this.send({ type: "list_dir", path });
+  reset(): void {
+    this.send({ type: "reset" });
   }
 
-  readFile(path: string): void {
-    this.send({ type: "read_file", path });
+  addModel(fields: Record<string, unknown>): void {
+    this.send({ type: "add_model", ...fields });
   }
 
   close(): void {

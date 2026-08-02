@@ -14,11 +14,13 @@ Wire protocol (JSON objects, one per WebSocket text frame):
   client -> server
     {"type": "hello"}
     {"type": "chat", "text": "...", "model": "plan"}
-    {"type": "list_dir", "path": "."}
-    {"type": "read_file", "path": "src/harness/cli.py"}
+    {"type": "reset"}
+    {"type": "add_model", "id": "local/my-ollama", "model": "llama3.1:8b",
+     "base_url": "http://localhost:11434/v1", ...ModelCaps fields}
 
   server -> client
     {"type": "ready", "roles": {...}, "models": {...}}
+    {"type": "reset_ok"}
     {"type": "text_delta", "text": "..."}
     {"type": "thinking_delta", "text": "..."}
     {"type": "tool_call", "id", "name", "arguments", "recovered"}
@@ -26,8 +28,6 @@ Wire protocol (JSON objects, one per WebSocket text frame):
     {"type": "usage", "input_tokens", "output_tokens", "cost_usd"}
     {"type": "turn_done"}
     {"type": "error", "message": "..."}
-    {"type": "dir_listing", "path", "entries": [{"name", "path", "is_dir"}]}
-    {"type": "file_content", "path", "content", "truncated"}
 """
 
 from __future__ import annotations
@@ -36,41 +36,27 @@ import argparse
 import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import orjson
+from pydantic import ValidationError
 
 from ..ir import Message, TextBlock, ThinkingBlock, Usage
 from ..models.base import AdapterError
+from ..models.capabilities import ModelCaps
 from ..models.gateway import Gateway
 from ..prompts import DEFAULT_SYSTEM as SYSTEM
 from ..tools import builtin  # noqa: F401  (registers tools on import)
-from ..tools.builtin.fs import WORKSPACE
 from ..tools.registry import registry
 
 MAX_TURNS = 12
-MAX_PREVIEW_BYTES = 200_000
-
-# Noise no one wants in a file-browser tree.
-_SKIP_DIRS = {
-    ".git", ".venv", "venv", "node_modules", "__pycache__",
-    ".pytest_cache", ".ruff_cache", "graphify-out",
-}
-
-
-def _safe_path(rel: str) -> Path:
-    path = (WORKSPACE / rel).resolve()
-    if not path.is_relative_to(WORKSPACE.resolve()):
-        raise ValueError(f"path escapes workspace: {rel}")
-    return path
 
 
 @dataclass
 class Session:
     """One conversation. `run_turn` is the whole agent loop as an async
     generator of wire-protocol event dicts; `handle_client_message` maps a
-    parsed client message onto it (or onto the file-browser handlers)."""
+    parsed client message onto it."""
 
     gateway: Gateway
     messages: list[Message] = field(default_factory=list)
@@ -151,6 +137,19 @@ class Session:
 
         yield {"type": "turn_done", "stop_reason": "max_turns"}
 
+    def reset(self) -> dict[str, Any]:
+        """Drop conversation history so the next `chat` starts a fresh session."""
+        self.messages.clear()
+        return {"type": "reset_ok"}
+
+    def add_model(self, msg: dict[str, Any]) -> dict[str, Any]:
+        """Register a model the user configured from the UI (e.g. a local
+        Ollama tag) and persist it so it's there on the next launch."""
+        fields = {k: v for k, v in msg.items() if k != "type"}
+        caps = ModelCaps(**fields)
+        self.gateway.add_model(caps)
+        return self.hello()
+
     def hello(self) -> dict[str, Any]:
         return {
             "type": "ready",
@@ -166,50 +165,21 @@ class Session:
             },
         }
 
-    def list_dir(self, rel: str) -> dict[str, Any]:
-        path = _safe_path(rel)
-        entries = []
-        for child in sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower())):
-            if child.name in _SKIP_DIRS:
-                continue
-            entries.append(
-                {
-                    "name": child.name,
-                    "path": str(child.relative_to(WORKSPACE)).replace("\\", "/"),
-                    "is_dir": child.is_dir(),
-                }
-            )
-        return {"type": "dir_listing", "path": rel, "entries": entries}
-
-    def read_file(self, rel: str) -> dict[str, Any]:
-        path = _safe_path(rel)
-        raw = path.read_bytes()
-        truncated = len(raw) > MAX_PREVIEW_BYTES
-        raw = raw[:MAX_PREVIEW_BYTES]
-        if b"\x00" in raw:
-            return {"type": "file_content", "path": rel, "content": "(binary file)", "truncated": False}
-        return {
-            "type": "file_content",
-            "path": rel,
-            "content": raw.decode("utf-8", errors="replace"),
-            "truncated": truncated,
-        }
-
     async def handle_client_message(self, msg: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
         kind = msg.get("type")
         try:
             if kind == "hello":
                 yield self.hello()
+            elif kind == "reset":
+                yield self.reset()
             elif kind == "chat":
                 async for event in self.run_turn(msg["text"], msg.get("model", "plan")):
                     yield event
-            elif kind == "list_dir":
-                yield self.list_dir(msg.get("path", "."))
-            elif kind == "read_file":
-                yield self.read_file(msg["path"])
+            elif kind == "add_model":
+                yield self.add_model(msg)
             else:
                 yield {"type": "error", "message": f"unknown message type {kind!r}"}
-        except (KeyError, ValueError, OSError) as exc:
+        except (KeyError, ValueError, OSError, ValidationError) as exc:
             yield {"type": "error", "message": f"{type(exc).__name__}: {exc}"}
 
 

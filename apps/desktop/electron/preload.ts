@@ -1,8 +1,11 @@
-import { contextBridge } from "electron";
+import { contextBridge, ipcRenderer } from "electron";
 
 const portArg = process.argv.find((arg) => arg.startsWith("--harness-port="));
 const port = portArg ? Number(portArg.split("=")[1]) : 8765;
 
 contextBridge.exposeInMainWorld("harnessDesktop", {
   wsUrl: `ws://127.0.0.1:${port}`,
+  pickFiles: () => ipcRenderer.invoke("dialog:open-files"),
+  saveFile: (suggestedPath: string, content: string) =>
+    ipcRenderer.invoke("dialog:save-file", suggestedPath, content),
 });

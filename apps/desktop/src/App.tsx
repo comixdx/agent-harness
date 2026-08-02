@@ -4,10 +4,9 @@ import type { ModelInfo, ServerEvent } from "./types";
 import { chatReducer, type ChatEntry } from "./chatTypes";
 import Sidebar from "./components/Sidebar";
 import Chat from "./components/Chat";
-import FileBrowser from "./components/FileBrowser";
 import Settings from "./components/Settings";
 
-type Tab = "chat" | "files" | "settings";
+type Tab = "chat" | "settings";
 
 interface Usage {
   input_tokens: number;
@@ -59,6 +58,8 @@ export default function App() {
             isError: event.is_error,
           });
           break;
+        case "reset_ok":
+          break;
         case "usage":
           setUsage((prev) => ({
             input_tokens: prev.input_tokens + event.input_tokens,
@@ -84,22 +85,51 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function handleSend(text: string) {
-    dispatch({ type: "user_message", text });
+  function handleSend(wireText: string, displayText: string, attachmentNames?: string[]) {
+    dispatch({ type: "user_message", text: displayText, attachments: attachmentNames });
     setSending(true);
-    client.chat(text, selectedModel);
+    client.chat(wireText, selectedModel);
   }
+
+  function handleNewSession() {
+    dispatch({ type: "reset" });
+    setUsage({ input_tokens: 0, output_tokens: 0, cost_usd: 0 });
+    setSending(false);
+    client.reset();
+    setTab("chat");
+  }
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        handleNewSession();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   return (
     <div className="app">
-      <Sidebar tab={tab} onTab={setTab} connected={connected} />
+      <Sidebar tab={tab} onTab={setTab} connected={connected} onNewSession={handleNewSession} />
       <main className="main">
         {tab === "chat" && (
-          <Chat entries={entries} sending={sending} onSend={handleSend} usage={usage} model={selectedModel} />
+          <Chat
+            entries={entries}
+            sending={sending}
+            onSend={handleSend}
+            usage={usage}
+            model={selectedModel}
+            roles={roles}
+            models={models}
+            onSelectModel={setSelectedModel}
+          />
         )}
-        {tab === "files" && <FileBrowser client={client} />}
         {tab === "settings" && (
           <Settings
+            client={client}
             roles={roles}
             models={models}
             selectedModel={selectedModel}

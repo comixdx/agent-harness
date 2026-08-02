@@ -7,6 +7,7 @@ usage ledger. Everything above this line is provider-blind.
 from __future__ import annotations
 
 import asyncio
+import json
 import tomllib
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
@@ -22,6 +23,40 @@ _ADAPTERS: dict[str, str] = {
     "openai_compat": "harness.models.adapters.openai_compat:OpenAICompatAdapter",
     "anthropic": "harness.models.adapters.anthropic:AnthropicAdapter",
 }
+
+# Models registered from the UI (e.g. "add a local Ollama model") land here
+# instead of in the package's own models.toml, so registering one never dirties
+# a tracked file. Merged on top of DEFAULT_REGISTRY at startup.
+USER_MODELS_PATH = Path.home() / ".harness" / "models.local.toml"
+
+
+def _toml_scalar(value: Any) -> str:
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return str(value)
+    return json.dumps(str(value))
+
+
+def _dump_user_models(models: dict[str, ModelCaps]) -> str:
+    """Serialize a flat {id: ModelCaps} map as `[model."id"]` TOML tables.
+
+    Hand-rolled rather than pulling in a TOML-writer dependency: every field
+    here is a scalar or a flat str-keyed dict (`extra`), so a general writer
+    would buy us nothing.
+    """
+    blocks: list[str] = []
+    for model_id, caps in models.items():
+        lines = [f'[model."{model_id}"]']
+        body = caps.model_dump(exclude={"id"}, exclude_none=True)
+        extra = body.pop("extra", {})
+        for key, value in body.items():
+            lines.append(f"{key} = {_toml_scalar(value)}")
+        if extra:
+            inline = ", ".join(f"{k} = {_toml_scalar(v)}" for k, v in extra.items())
+            lines.append(f"extra = {{ {inline} }}")
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks) + "\n" if blocks else ""
 
 
 @dataclass
@@ -46,7 +81,7 @@ def _load(path: str) -> type:
 
 
 class Gateway:
-    def __init__(self, registry_path: Path | None = None) -> None:
+    def __init__(self, registry_path: Path | None = None, user_models_path: Path | None = None) -> None:
         path = registry_path or DEFAULT_REGISTRY
         raw = tomllib.loads(path.read_text())
         self.registry = ModelRegistry.load(path)
@@ -54,6 +89,22 @@ class Gateway:
         self.fallbacks: dict[str, list[str]] = raw.get("fallback", {})
         self._adapters: dict[str, LLMAdapter] = {}
         self.ledger = Ledger()
+
+        self.user_models_path = user_models_path or USER_MODELS_PATH
+        if self.user_models_path.exists():
+            for caps in ModelRegistry.load(self.user_models_path).models.values():
+                self.registry.register(caps)
+
+    # -- runtime model registration ----------------------------------------- #
+
+    def add_model(self, caps: ModelCaps) -> None:
+        """Register a model (e.g. one the user just added via the UI) and
+        persist it to `user_models_path` so it's back on the next launch."""
+        self.registry.register(caps)
+        user_models = ModelRegistry.load(self.user_models_path).models if self.user_models_path.exists() else {}
+        user_models[caps.id] = caps
+        self.user_models_path.parent.mkdir(parents=True, exist_ok=True)
+        self.user_models_path.write_text(_dump_user_models(user_models))
 
     # -- resolution -------------------------------------------------------- #
 

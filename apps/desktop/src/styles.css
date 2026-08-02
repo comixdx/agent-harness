@@ -60,6 +60,35 @@ body {
   letter-spacing: 0.02em;
 }
 
+.sidebar-new-session {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 8px 10px;
+  margin-bottom: 12px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 13px;
+}
+
+.sidebar-new-session:hover {
+  border-color: var(--accent);
+}
+
+.sidebar-new-session kbd {
+  font-size: 10px;
+  color: var(--text-muted);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 1px 4px;
+  font-family: inherit;
+}
+
 .sidebar-tab {
   display: flex;
   align-items: center;
@@ -137,8 +166,22 @@ body {
 }
 
 .chat-empty {
-  color: var(--text-muted);
   margin: auto;
+  text-align: center;
+  max-width: 480px;
+}
+
+.chat-empty-title {
+  font-size: 40px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.chat-empty-tagline {
+  margin-top: 10px;
+  color: var(--text-muted);
+  line-height: 1.5;
 }
 
 .bubble {
@@ -244,13 +287,13 @@ body {
 
 .composer {
   display: flex;
+  flex-direction: column;
   gap: 8px;
   padding: 12px 20px;
   border-top: 1px solid var(--border);
 }
 
 .composer textarea {
-  flex: 1;
   resize: none;
   height: 44px;
   padding: 10px 12px;
@@ -262,8 +305,123 @@ body {
   font-size: 13px;
 }
 
-.composer button {
+.composer-row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.composer-attach {
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.composer-attach:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.attachment-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.attachment-chips-draft {
+  margin-bottom: 2px;
+}
+
+.attachment-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--border);
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.attachment-remove {
+  border: none;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  padding: 0;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.code-block {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  margin: 4px 0;
+}
+
+.code-block-lang {
+  padding: 4px 10px;
+  font-size: 11px;
+  color: var(--text-muted);
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+}
+
+.code-block pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.code-block-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-top: 1px solid var(--border);
+  background: var(--bg);
+}
+
+.code-block-actions button {
+  padding: 3px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 11px;
+}
+
+.code-block-saved {
+  font-size: 11px;
+  color: var(--ok);
+}
+
+.composer-model {
+  flex: 1;
+  min-width: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.composer-send {
   padding: 0 18px;
+  height: 32px;
   border-radius: 8px;
   border: none;
   background: var(--accent);
@@ -272,7 +430,7 @@ body {
   font-size: 13px;
 }
 
-.composer button:disabled {
+.composer-send:disabled {
   opacity: 0.5;
   cursor: default;
 }
@@ -281,79 +439,6 @@ body {
   padding: 6px 20px 10px;
   font-size: 11px;
   color: var(--text-muted);
-}
-
-/* File browser */
-
-.file-browser {
-  display: flex;
-  height: 100%;
-}
-
-.tree {
-  width: 280px;
-  flex-shrink: 0;
-  overflow-y: auto;
-  border-right: 1px solid var(--border);
-  padding: 10px 0;
-}
-
-.tree-row {
-  padding: 4px 8px;
-  cursor: pointer;
-  white-space: nowrap;
-  font-size: 13px;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.tree-row:hover {
-  background: var(--border);
-}
-
-.tree-row.selected {
-  background: var(--accent);
-  color: white;
-}
-
-.tree-icon {
-  width: 12px;
-  display: inline-block;
-  color: var(--text-muted);
-}
-
-.preview {
-  flex: 1;
-  overflow: auto;
-  padding: 16px 20px;
-}
-
-.preview-path {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  color: var(--text-muted);
-  margin-bottom: 10px;
-}
-
-.preview-truncated {
-  font-size: 12px;
-  color: var(--error);
-  margin-bottom: 8px;
-}
-
-.preview-content {
-  white-space: pre-wrap;
-  word-break: break-word;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  line-height: 1.6;
-}
-
-.preview-empty {
-  color: var(--text-muted);
-  margin-top: 40px;
-  text-align: center;
 }
 
 /* Settings */
@@ -401,4 +486,78 @@ body {
 .settings th {
   color: var(--text-muted);
   font-weight: 500;
+}
+
+.muted code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  background: var(--bg-elevated);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+
+.add-model-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 12px;
+}
+
+.add-model-form label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.add-model-form input {
+  padding: 6px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 13px;
+}
+
+.add-model-form input[type="text"] {
+  min-width: 180px;
+}
+
+.add-model-form input[type="number"] {
+  width: 100px;
+}
+
+.add-model-checkbox {
+  flex-direction: row !important;
+  align-items: center;
+  gap: 6px !important;
+}
+
+.add-model-form button {
+  padding: 7px 16px;
+  border-radius: 6px;
+  border: none;
+  background: var(--accent);
+  color: white;
+  cursor: pointer;
+  font-size: 13px;
+  height: 32px;
+}
+
+.add-model-form button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.add-model-status {
+  margin: 10px 0 0;
+  font-size: 12px;
+}
+
+.add-model-ok {
+  color: var(--ok);
+}
+
+.add-model-error {
+  color: var(--error);
 }

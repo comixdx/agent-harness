@@ -75,6 +75,10 @@ class ModelRegistry(BaseModel):
         }
         return cls(models=models)
 
+    def register(self, caps: ModelCaps) -> None:
+        """Add or replace a model at runtime (e.g. a user-registered Ollama model)."""
+        self.models[caps.id] = caps
+
     def get(self, model_id: str) -> ModelCaps:
         try:
             return self.models[model_id]

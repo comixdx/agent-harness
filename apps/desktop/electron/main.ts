@@ -8,10 +8,11 @@
  * backend per window.
  */
 
-import { app, BrowserWindow } from "electron";
+import { app, BrowserWindow, dialog, ipcMain } from "electron";
 import { spawn, ChildProcess } from "node:child_process";
 import path from "node:path";
 import fs from "node:fs";
+import { readAttachedFile } from "./attachments";
 
 // dist-electron/main.js -> apps/desktop -> apps -> repo root
 const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
@@ -64,6 +65,24 @@ function createWindow(): void {
     win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
   }
 }
+
+ipcMain.handle("dialog:open-files", async () => {
+  if (!win) return [];
+  const result = await dialog.showOpenDialog(win, {
+    properties: ["openFile", "multiSelections"],
+  });
+  if (result.canceled) return [];
+
+  return result.filePaths.map(readAttachedFile);
+});
+
+ipcMain.handle("dialog:save-file", async (_event, suggestedPath: string, content: string) => {
+  if (!win) return null;
+  const result = await dialog.showSaveDialog(win, { defaultPath: suggestedPath });
+  if (result.canceled || !result.filePath) return null;
+  fs.writeFileSync(result.filePath, content, "utf-8");
+  return result.filePath;
+});
 
 app.whenReady().then(() => {
   startBackend();

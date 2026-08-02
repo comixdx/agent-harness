@@ -1,6 +1,6 @@
 from pydantic import BaseModel
 
-from harness.ir import Delta, Usage
+from harness.ir import Delta, Message, Usage
 from harness.models.gateway import Gateway
 from harness.runtime.server import Session
 from harness.tools.registry import registry
@@ -82,26 +82,48 @@ async def test_hello_lists_roles_and_models():
     assert "anthropic/opus-5" in reply["models"]
 
 
-def test_list_dir_and_read_file(tmp_path, monkeypatch):
-    (tmp_path / "a.py").write_bytes(b"print('hi')\n")
-    (tmp_path / "sub").mkdir()
-    (tmp_path / ".git").mkdir()
-    monkeypatch.setattr("harness.runtime.server.WORKSPACE", tmp_path)
-
+async def test_reset_clears_conversation_history():
     session = Session(gateway=Gateway())
-    listing = session.list_dir(".")
-    names = {e["name"] for e in listing["entries"]}
-    assert names == {"a.py", "sub"}
+    session.messages.append(Message.text("user", "hi"))
+    session.messages.append(Message.text("assistant", "hello"))
 
-    content = session.read_file("a.py")
-    assert content == {"type": "file_content", "path": "a.py", "content": "print('hi')\n", "truncated": False}
+    events = [e async for e in session.handle_client_message({"type": "reset"})]
+
+    assert events == [{"type": "reset_ok"}]
+    assert session.messages == []
 
 
-async def test_read_file_escape_surfaces_as_error_event():
+async def test_unknown_message_type_surfaces_as_error_event():
     session = Session(gateway=Gateway())
-    events = [e async for e in session.handle_client_message(
-        {"type": "read_file", "path": "../../etc/passwd"}
-    )]
+    events = [e async for e in session.handle_client_message({"type": "bogus"})]
+    assert events == [{"type": "error", "message": "unknown message type 'bogus'"}]
+
+
+async def test_add_model_registers_and_echoes_ready(tmp_path):
+    session = Session(gateway=Gateway(user_models_path=tmp_path / "models.local.toml"))
+
+    events = [
+        e
+        async for e in session.handle_client_message(
+            {
+                "type": "add_model",
+                "id": "local/my-llama",
+                "provider": "openai_compat",
+                "model": "llama3.1:8b",
+                "base_url": "http://localhost:11434/v1",
+                "native_tools": True,
+            }
+        )
+    ]
+
+    assert len(events) == 1
+    assert events[0]["type"] == "ready"
+    assert "local/my-llama" in events[0]["models"]
+    assert session.gateway.resolve("local/my-llama").model == "llama3.1:8b"
+
+
+async def test_add_model_with_missing_fields_surfaces_as_error_event():
+    session = Session(gateway=Gateway())
+    events = [e async for e in session.handle_client_message({"type": "add_model", "id": "local/x"})]
     assert len(events) == 1
     assert events[0]["type"] == "error"
-    assert "escapes workspace" in events[0]["message"]
