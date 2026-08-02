@@ -6,7 +6,7 @@ Nothing above `harness.models` should ever import a provider SDK type.
 
 from __future__ import annotations
 
-from typing import Annotated, Any, Literal, Union
+from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -54,7 +54,7 @@ class ToolResultBlock(BaseModel):
 
 
 ContentBlock = Annotated[
-    Union[TextBlock, ThinkingBlock, ImageBlock, ToolCallBlock, ToolResultBlock],
+    TextBlock | ThinkingBlock | ImageBlock | ToolCallBlock | ToolResultBlock,
     Field(discriminator="type"),
 ]
 

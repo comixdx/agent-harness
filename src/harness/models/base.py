@@ -7,7 +7,8 @@ retries above the transport level, or know anything about the agent loop.
 
 from __future__ import annotations
 
-from typing import Any, AsyncIterator, Protocol
+from collections.abc import AsyncIterator
+from typing import Any, Protocol
 
 from ..ir import Completion, Delta, Message, TextBlock, ThinkingBlock, ToolSpec, Usage
 from .capabilities import ModelCaps

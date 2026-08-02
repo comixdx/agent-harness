@@ -67,7 +67,7 @@ async def bash(args: BashArgs) -> str:
     )
     try:
         out, _ = await asyncio.wait_for(proc.communicate(), timeout=args.timeout)
-    except asyncio.TimeoutError:
+    except TimeoutError:
         proc.kill()
         return f"timed out after {args.timeout}s"
     text = out.decode(errors="replace")[:20_000]
@@ -99,6 +99,8 @@ def _verify(target: Path) -> str | None:
             tomllib.loads(text)
     except SyntaxError as exc:
         return f"{type(exc).__name__} line {exc.lineno}: {exc.msg}"
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001 -- three unrelated parsers, any of
+        # their exception types is a legitimate "file is broken" signal to
+        # hand back to the model, not a bug to propagate.
         return f"{type(exc).__name__}: {exc}"
     return None

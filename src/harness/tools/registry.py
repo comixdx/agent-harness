@@ -8,8 +8,9 @@ text manual). Permission classes drive the approval gate.
 from __future__ import annotations
 
 import inspect
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Awaitable, Callable, TypeVar
+from typing import Any, TypeVar
 
 from pydantic import BaseModel
 
@@ -26,9 +27,12 @@ class RegisteredTool:
     handler: Handler
 
     async def invoke(self, call_id: str, arguments: dict[str, Any]) -> ToolResultBlock:
+        # Both catches are deliberately unbounded: a handler is arbitrary user
+        # code, so any exception it raises must become a tool_result the model
+        # can react to, not a crash of the agent loop.
         try:
             args = self.args_model.model_validate(arguments)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return ToolResultBlock(
                 call_id=call_id, content=f"invalid arguments: {exc}", is_error=True
             )
@@ -37,7 +41,7 @@ class RegisteredTool:
             if inspect.isawaitable(result):
                 result = await result
             return ToolResultBlock(call_id=call_id, content=str(result))
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return ToolResultBlock(call_id=call_id, content=f"{type(exc).__name__}: {exc}", is_error=True)
 
 

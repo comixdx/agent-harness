@@ -8,9 +8,10 @@ from __future__ import annotations
 
 import asyncio
 import tomllib
+from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, AsyncIterator
+from typing import Any
 
 from ..ir import Completion, Delta, Message, ToolSpec, Usage
 from .base import AdapterError, LLMAdapter, collect
