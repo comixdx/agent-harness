@@ -15,7 +15,8 @@ Model-agnostic agentic harness with graph-first retrieval.
 | `tools/registry.py` + `tools/builtin/fs.py` | done — read_file, write_file (validates on write), bash |
 | `context/retrieval.py` + `tools/builtin/graph.py` | done — `GraphPort` over the `graphify` CLI (graph_query/path/explain/refresh); lazy local build, no LLM key needed |
 | `cli.py` | done — minimal loop |
-| `runtime/`, `eval/` | empty — next |
+| `runtime/server.py` + `apps/desktop/` | done — WebSocket agent server (`harness-serve`) + Electron/React desktop app: chat with live tool calls, file browser, settings. See [`apps/desktop/README.md`](apps/desktop/README.md) |
+| `runtime/state.py`, `eval/` | empty — next |
 
 ## Run
 
@@ -32,6 +33,9 @@ this project's venv). Without it, those tools return a clear error and the model
 falls back to `read_file`/`bash`. The graph is built lazily on first call --
 local tree-sitter parse, `--code-only`, no API key -- and cached at
 `graphify-out/graph.json`.
+
+Desktop app (chat + file browser + settings, inspired by Hermes Desktop):
+see [`apps/desktop/README.md`](apps/desktop/README.md).
 
 ## Milestone 1 exit criteria
 

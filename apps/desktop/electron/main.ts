@@ -1,0 +1,84 @@
+/**
+ * Electron shell. Owns process lifecycle: resolves and spawns the Python
+ * backend (`harness-serve`, a WebSocket server over the same Gateway/tool
+ * loop as cli.py -- see src/harness/runtime/server.py), then opens a window
+ * pointed at the React renderer. Mirrors Hermes Desktop's three-boundary
+ * split (Electron / React / agent-as-subprocess), scaled down to this
+ * project's actual size: no updater, no remote connections, one local
+ * backend per window.
+ */
+
+import { app, BrowserWindow } from "electron";
+import { spawn, ChildProcess } from "node:child_process";
+import path from "node:path";
+import fs from "node:fs";
+
+// dist-electron/main.js -> apps/desktop -> apps -> repo root
+const REPO_ROOT = path.resolve(__dirname, "..", "..", "..");
+const PORT = Number(process.env.HARNESS_DESKTOP_PORT ?? 8765);
+const DEV_SERVER_URL = process.env.VITE_DEV_SERVER_URL;
+
+let backend: ChildProcess | null = null;
+let win: BrowserWindow | null = null;
+
+function resolveBackendCommand(): { cmd: string; args: string[] } {
+  // Prefer the project's own venv console-script if `uv sync` has already
+  // created it -- avoids `uv run`'s per-launch resolution overhead.
+  const venvExe = path.join(REPO_ROOT, ".venv", "Scripts", "harness-serve.exe");
+  if (fs.existsSync(venvExe)) {
+    return { cmd: venvExe, args: ["--port", String(PORT)] };
+  }
+  return { cmd: "uv", args: ["run", "harness-serve", "--port", String(PORT)] };
+}
+
+function startBackend(): void {
+  const { cmd, args } = resolveBackendCommand();
+  backend = spawn(cmd, args, { cwd: REPO_ROOT, shell: false });
+  backend.stdout?.on("data", (chunk: Buffer) => process.stdout.write(`[backend] ${chunk}`));
+  backend.stderr?.on("data", (chunk: Buffer) => process.stderr.write(`[backend] ${chunk}`));
+  backend.on("exit", (code) => console.log(`[backend] exited with code ${code}`));
+  backend.on("error", (err) => console.error("[backend] failed to start:", err));
+}
+
+function createWindow(): void {
+  win = new BrowserWindow({
+    width: 1280,
+    height: 820,
+    minWidth: 760,
+    minHeight: 480,
+    title: "Harness Desktop",
+    backgroundColor: "#111318",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      additionalArguments: [`--harness-port=${PORT}`],
+    },
+  });
+
+  if (DEV_SERVER_URL) {
+    win.loadURL(DEV_SERVER_URL);
+    win.webContents.openDevTools({ mode: "detach" });
+  } else {
+    win.loadFile(path.join(__dirname, "..", "dist", "index.html"));
+  }
+}
+
+app.whenReady().then(() => {
+  startBackend();
+  createWindow();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  backend?.kill();
+  if (process.platform !== "darwin") app.quit();
+});
+
+app.on("before-quit", () => {
+  backend?.kill();
+});

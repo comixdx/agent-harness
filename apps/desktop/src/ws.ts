@@ -1,0 +1,76 @@
+import type { ServerEvent } from "./types";
+
+type EventListener = (event: ServerEvent) => void;
+type StatusListener = (connected: boolean) => void;
+
+/** Thin WebSocket client with auto-reconnect (backend takes a few seconds
+ * to boot on first launch) and a typed pub/sub surface for the two things
+ * the UI cares about: server events, and connection status. */
+export class HarnessClient {
+  private ws: WebSocket | null = null;
+  private readonly url: string;
+  private readonly eventListeners = new Set<EventListener>();
+  private readonly statusListeners = new Set<StatusListener>();
+  private retryDelayMs = 500;
+  private closed = false;
+
+  constructor(url?: string) {
+    this.url = url ?? window.harnessDesktop?.wsUrl ?? "ws://127.0.0.1:8765";
+    this.connect();
+  }
+
+  private connect(): void {
+    const ws = new WebSocket(this.url);
+    this.ws = ws;
+
+    ws.onopen = () => {
+      this.retryDelayMs = 500;
+      this.statusListeners.forEach((fn) => fn(true));
+      this.send({ type: "hello" });
+    };
+    ws.onmessage = (ev) => {
+      const data = JSON.parse(ev.data as string) as ServerEvent;
+      this.eventListeners.forEach((fn) => fn(data));
+    };
+    ws.onclose = () => {
+      this.statusListeners.forEach((fn) => fn(false));
+      if (this.closed) return;
+      setTimeout(() => this.connect(), this.retryDelayMs);
+      this.retryDelayMs = Math.min(this.retryDelayMs * 2, 5000);
+    };
+    ws.onerror = () => ws.close();
+  }
+
+  onEvent(fn: EventListener): () => void {
+    this.eventListeners.add(fn);
+    return () => this.eventListeners.delete(fn);
+  }
+
+  onStatus(fn: StatusListener): () => void {
+    this.statusListeners.add(fn);
+    return () => this.statusListeners.delete(fn);
+  }
+
+  send(msg: Record<string, unknown>): void {
+    if (this.ws?.readyState === WebSocket.OPEN) {
+      this.ws.send(JSON.stringify(msg));
+    }
+  }
+
+  chat(text: string, model: string): void {
+    this.send({ type: "chat", text, model });
+  }
+
+  listDir(path: string): void {
+    this.send({ type: "list_dir", path });
+  }
+
+  readFile(path: string): void {
+    this.send({ type: "read_file", path });
+  }
+
+  close(): void {
+    this.closed = true;
+    this.ws?.close();
+  }
+}

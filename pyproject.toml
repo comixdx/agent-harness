@@ -16,10 +16,12 @@ dependencies = [
 graph = ["graphifyy>=0.8"]
 mcp = ["mcp>=1.2"]
 tokenizers = ["tiktoken>=0.7", "tokenizers>=0.19"]
-all = ["harness[graph,mcp,tokenizers]"]
+desktop = ["websockets>=13"]
+all = ["harness[graph,mcp,tokenizers,desktop]"]
 
 [project.scripts]
 harness = "harness.cli:app"
+harness-serve = "harness.runtime.server:main"
 
 [dependency-groups]
 dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5", "respx>=0.21"]

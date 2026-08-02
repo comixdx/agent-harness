@@ -9,17 +9,12 @@ from rich.console import Console
 
 from .ir import Message
 from .models.gateway import Gateway
+from .prompts import DEFAULT_SYSTEM as SYSTEM
 from .tools import builtin  # noqa: F401  (registers tools on import)
 from .tools.registry import registry
 
 app = typer.Typer(add_completion=False)
 console = Console()
-
-SYSTEM = (
-    "You are a coding agent working in the current directory. "
-    "Use tools to inspect and change files. Prefer graph queries over grep. "
-    "Stop as soon as the task is done and say what you changed."
-)
 
 
 async def run(task: str, model: str, max_turns: int) -> None:
