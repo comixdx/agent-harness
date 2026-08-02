@@ -1,0 +1,39 @@
+[project]
+name = "harness"
+version = "0.1.0"
+description = "Model-agnostic agentic harness with graph-first retrieval"
+requires-python = ">=3.11"
+dependencies = [
+    "pydantic>=2.7",
+    "httpx>=0.27",
+    "orjson>=3.10",
+    "typer>=0.12",
+    "rich>=13.7",
+    "tomli>=2.0; python_version < '3.11'",
+]
+
+[project.optional-dependencies]
+graph = ["graphifyy>=0.8"]
+mcp = ["mcp>=1.2"]
+tokenizers = ["tiktoken>=0.7", "tokenizers>=0.19"]
+all = ["harness[graph,mcp,tokenizers]"]
+
+[project.scripts]
+harness = "harness.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "ruff>=0.5", "respx>=0.21"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/harness"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

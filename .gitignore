@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+uv.lock
+
+# graphify-out/ itself is meant to be committed (graph.json is the team's
+# shared map); only the local cost log and the rebuildable AST cache are
+# machine-specific / repo-bloat, so skip those.
+graphify-out/cost.json
+graphify-out/cache/
+graphify-out/.graphify_root

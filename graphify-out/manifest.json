@@ -1,0 +1,127 @@
+{
+  "pyproject.toml": {
+    "mtime": 1785666196.0,
+    "ast_hash": "0c21ca901e6f28151168a13d23831c41",
+    "semantic_hash": "0c21ca901e6f28151168a13d23831c41"
+  },
+  "scripts/check_anthropic_mock.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "1651f1d27ceec55da94161a771d0d183",
+    "semantic_hash": "1651f1d27ceec55da94161a771d0d183"
+  },
+  "scripts/check_openai_roundtrip.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "85ce225dac019b059dd3ca83006ffd97",
+    "semantic_hash": "85ce225dac019b059dd3ca83006ffd97"
+  },
+  "src/harness/__init__.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "src/harness/cli.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "60f4b0cde8c050bc082df9d307c0ac92",
+    "semantic_hash": "60f4b0cde8c050bc082df9d307c0ac92"
+  },
+  "src/harness/context/__init__.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "src/harness/context/retrieval.py": {
+    "mtime": 1785666832.3668416,
+    "ast_hash": "9d313b10141c78453d655c96ed9c8670",
+    "semantic_hash": "9d313b10141c78453d655c96ed9c8670"
+  },
+  "src/harness/eval/__init__.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "src/harness/ir.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "2355b919a930def2e3ab3730d3a88428",
+    "semantic_hash": "2355b919a930def2e3ab3730d3a88428"
+  },
+  "src/harness/models/__init__.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "src/harness/models/adapters/__init__.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "src/harness/models/adapters/anthropic.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "d292f66c4495f63cee790d8a35e684c1",
+    "semantic_hash": "d292f66c4495f63cee790d8a35e684c1"
+  },
+  "src/harness/models/adapters/openai_compat.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "0a4c86c862d6f46c98434d2f4cf63a76",
+    "semantic_hash": "0a4c86c862d6f46c98434d2f4cf63a76"
+  },
+  "src/harness/models/base.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "5010f300b43fb6f4ea401e0350de77d8",
+    "semantic_hash": "5010f300b43fb6f4ea401e0350de77d8"
+  },
+  "src/harness/models/capabilities.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "e9e1e93b5b828f320087cd39d2d581ef",
+    "semantic_hash": "e9e1e93b5b828f320087cd39d2d581ef"
+  },
+  "src/harness/models/gateway.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "8824abff63ee7eb62a5a9222cd6359ae",
+    "semantic_hash": "8824abff63ee7eb62a5a9222cd6359ae"
+  },
+  "src/harness/models/shim/__init__.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "8453ab39f41001629f9343ca92ac0f88",
+    "semantic_hash": "8453ab39f41001629f9343ca92ac0f88"
+  },
+  "src/harness/runtime/__init__.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "src/harness/tools/__init__.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "d41d8cd98f00b204e9800998ecf8427e",
+    "semantic_hash": "d41d8cd98f00b204e9800998ecf8427e"
+  },
+  "src/harness/tools/builtin/__init__.py": {
+    "mtime": 1785666916.3276231,
+    "ast_hash": "eb86d14b2d5646489254d5f6108b6139",
+    "semantic_hash": "eb86d14b2d5646489254d5f6108b6139"
+  },
+  "src/harness/tools/builtin/fs.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "1466a8eb3a08a981d607ec63d6a44290",
+    "semantic_hash": "1466a8eb3a08a981d607ec63d6a44290"
+  },
+  "src/harness/tools/builtin/graph.py": {
+    "mtime": 1785666835.4267147,
+    "ast_hash": "2940945de6f99f6ed7e03caa577d9743",
+    "semantic_hash": "2940945de6f99f6ed7e03caa577d9743"
+  },
+  "src/harness/tools/registry.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "c2e21e55baa16a3daefd43d6a5245666",
+    "semantic_hash": "c2e21e55baa16a3daefd43d6a5245666"
+  },
+  "tests/test_graph_retrieval.py": {
+    "mtime": 1785666855.206376,
+    "ast_hash": "0b55cca643b59beac7a44ff6b406f88c",
+    "semantic_hash": "0b55cca643b59beac7a44ff6b406f88c"
+  },
+  "tests/test_shim.py": {
+    "mtime": 1785666196.0,
+    "ast_hash": "db94fa3fbc2ebe1ee90acb68c8d85696",
+    "semantic_hash": "db94fa3fbc2ebe1ee90acb68c8d85696"
+  }
+}

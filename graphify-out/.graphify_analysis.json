@@ -1,0 +1,396 @@
+{
+  "communities": {
+    "0": [
+      "role",
+      "scripts_check_openai_roundtrip_handler",
+      "scripts_check_openai_roundtrip_main",
+      "src_harness_ir_message",
+      "src_harness_ir_message_flat_text",
+      "src_harness_ir_message_text",
+      "src_harness_ir_message_tool_calls",
+      "src_harness_ir_message_tool_results",
+      "src_harness_ir_toolcallblock",
+      "src_harness_models_shim_init",
+      "src_harness_models_shim_init_grammarstrategy",
+      "src_harness_models_shim_init_grammarstrategy_init",
+      "src_harness_models_shim_init_grammarstrategy_parse",
+      "src_harness_models_shim_init_grammarstrategy_repair",
+      "src_harness_models_shim_init_nativestrategy",
+      "src_harness_models_shim_init_nativestrategy_parse",
+      "src_harness_models_shim_init_nativestrategy_repair",
+      "src_harness_models_shim_init_nativestrategy_system_suffix",
+      "src_harness_models_shim_init_parse_json_call",
+      "src_harness_models_shim_init_py_protocol",
+      "src_harness_models_shim_init_rationale_1",
+      "src_harness_models_shim_init_rationale_169",
+      "src_harness_models_shim_init_rationale_39",
+      "src_harness_models_shim_init_rationale_78",
+      "src_harness_models_shim_init_reactstrategy",
+      "src_harness_models_shim_init_reactstrategy_parse",
+      "src_harness_models_shim_init_reactstrategy_repair",
+      "src_harness_models_shim_init_select_strategy",
+      "src_harness_models_shim_init_strip_fences",
+      "src_harness_models_shim_init_structuredstrategy",
+      "src_harness_models_shim_init_structuredstrategy_parse",
+      "src_harness_models_shim_init_structuredstrategy_repair",
+      "src_harness_models_shim_init_toolcallstrategy",
+      "src_harness_models_shim_init_toolcallstrategy_parse",
+      "src_harness_models_shim_init_toolcallstrategy_repair",
+      "src_harness_models_shim_init_toolcallstrategy_system_suffix",
+      "tests_test_shim",
+      "tests_test_shim_caps",
+      "tests_test_shim_test_ladder_order",
+      "tests_test_shim_test_react_parses_fenced_and_trailing_prose",
+      "tests_test_shim_test_react_returns_message_unchanged_when_no_call",
+      "tests_test_shim_test_structured_recovers_from_surrounding_text"
+    ],
+    "1": [
+      "src_harness_models_base_llmadapter",
+      "src_harness_models_base_llmadapter_aclose",
+      "src_harness_models_base_llmadapter_describe",
+      "src_harness_models_base_py_protocol",
+      "src_harness_models_base_rationale_40",
+      "src_harness_models_capabilities_modelcaps",
+      "src_harness_models_capabilities_modelcaps_cost",
+      "src_harness_models_capabilities_modelcaps_local",
+      "src_harness_models_capabilities_modelregistry",
+      "src_harness_models_capabilities_modelregistry_get",
+      "src_harness_models_capabilities_modelregistry_load",
+      "src_harness_models_capabilities_modelregistry_refresh",
+      "src_harness_models_capabilities_py_basemodel",
+      "src_harness_models_capabilities_py_path",
+      "src_harness_models_capabilities_rationale_21",
+      "src_harness_models_capabilities_rationale_86",
+      "src_harness_models_gateway_gateway",
+      "src_harness_models_gateway_gateway_aclose",
+      "src_harness_models_gateway_gateway_adapter",
+      "src_harness_models_gateway_gateway_complete",
+      "src_harness_models_gateway_gateway_init",
+      "src_harness_models_gateway_gateway_resolve",
+      "src_harness_models_gateway_gateway_strategy",
+      "src_harness_models_gateway_gateway_stream",
+      "src_harness_models_gateway_ledger",
+      "src_harness_models_gateway_ledger_record",
+      "src_harness_models_gateway_ledger_total",
+      "src_harness_models_gateway_load",
+      "src_harness_models_gateway_py_any",
+      "src_harness_models_gateway_py_path",
+      "src_harness_models_gateway_rationale_128"
+    ],
+    "2": [
+      "scripts_check_openai_roundtrip",
+      "src_harness_ir",
+      "src_harness_ir_completion",
+      "src_harness_ir_delta",
+      "src_harness_ir_imageblock",
+      "src_harness_ir_py_basemodel",
+      "src_harness_ir_rationale_1",
+      "src_harness_ir_rationale_134",
+      "src_harness_ir_rationale_24",
+      "src_harness_ir_textblock",
+      "src_harness_ir_thinkingblock",
+      "src_harness_ir_toolresultblock",
+      "src_harness_ir_usage",
+      "src_harness_ir_usage_add",
+      "src_harness_models_adapters_anthropic",
+      "src_harness_models_adapters_anthropic_rationale_1",
+      "src_harness_models_adapters_openai_compat",
+      "src_harness_models_adapters_openai_compat_rationale_1",
+      "src_harness_models_base",
+      "src_harness_models_base_adaptererror",
+      "src_harness_models_base_adaptererror_init",
+      "src_harness_models_base_collect",
+      "src_harness_models_base_py_runtimeerror",
+      "src_harness_models_base_rationale_1",
+      "src_harness_models_base_rationale_17",
+      "src_harness_models_base_rationale_47",
+      "src_harness_models_capabilities",
+      "src_harness_models_capabilities_rationale_1",
+      "src_harness_models_gateway",
+      "src_harness_models_gateway_rationale_1"
+    ],
+    "3": [
+      "src_harness_context_retrieval",
+      "src_harness_context_retrieval_graphport",
+      "src_harness_context_retrieval_graphport_build",
+      "src_harness_context_retrieval_graphport_ensure_graph",
+      "src_harness_context_retrieval_graphport_explain",
+      "src_harness_context_retrieval_graphport_graph_path",
+      "src_harness_context_retrieval_graphport_init",
+      "src_harness_context_retrieval_graphport_path",
+      "src_harness_context_retrieval_graphport_query",
+      "src_harness_context_retrieval_graphport_run",
+      "src_harness_context_retrieval_graphunavailable",
+      "src_harness_context_retrieval_py_path",
+      "src_harness_context_retrieval_py_runtimeerror",
+      "src_harness_context_retrieval_rationale_1",
+      "src_harness_context_retrieval_rationale_31",
+      "src_harness_context_retrieval_rationale_35",
+      "src_harness_context_retrieval_rationale_65",
+      "tests_test_graph_retrieval",
+      "tests_test_graph_retrieval_fakeproc",
+      "tests_test_graph_retrieval_fakeproc_communicate",
+      "tests_test_graph_retrieval_fakeproc_init",
+      "tests_test_graph_retrieval_test_ensure_graph_skips_build_when_graph_present",
+      "tests_test_graph_retrieval_test_nonzero_exit_raises_graph_unavailable",
+      "tests_test_graph_retrieval_test_query_builds_graph_lazily_then_queries",
+      "tests_test_graph_retrieval_test_run_raises_when_graphify_not_on_path"
+    ],
+    "4": [
+      "command",
+      "handler",
+      "permission",
+      "src_harness_cli",
+      "src_harness_cli_main",
+      "src_harness_cli_rationale_1",
+      "src_harness_cli_run",
+      "src_harness_tools_builtin_init",
+      "src_harness_tools_registry",
+      "src_harness_tools_registry_py_any",
+      "src_harness_tools_registry_py_basemodel",
+      "src_harness_tools_registry_rationale_1",
+      "src_harness_tools_registry_rationale_76",
+      "src_harness_tools_registry_registeredtool",
+      "src_harness_tools_registry_registeredtool_invoke",
+      "src_harness_tools_registry_toolregistry",
+      "src_harness_tools_registry_toolregistry_get",
+      "src_harness_tools_registry_toolregistry_init",
+      "src_harness_tools_registry_toolregistry_invoke",
+      "src_harness_tools_registry_toolregistry_register",
+      "src_harness_tools_registry_toolregistry_specs"
+    ],
+    "5": [
+      "src_harness_ir_rationale_97",
+      "src_harness_ir_toolspec",
+      "src_harness_models_base_llmadapter_stream",
+      "src_harness_models_base_py_any",
+      "src_harness_models_shim_init_grammarstrategy_request_kwargs",
+      "src_harness_models_shim_init_grammarstrategy_schema",
+      "src_harness_models_shim_init_grammarstrategy_system_suffix",
+      "src_harness_models_shim_init_json_schema_to_gbnf",
+      "src_harness_models_shim_init_nativestrategy_request_kwargs",
+      "src_harness_models_shim_init_py_any",
+      "src_harness_models_shim_init_rationale_126",
+      "src_harness_models_shim_init_rationale_219",
+      "src_harness_models_shim_init_reactstrategy_request_kwargs",
+      "src_harness_models_shim_init_reactstrategy_system_suffix",
+      "src_harness_models_shim_init_render_tool_manual",
+      "src_harness_models_shim_init_structuredstrategy_request_kwargs",
+      "src_harness_models_shim_init_structuredstrategy_system_suffix",
+      "src_harness_models_shim_init_toolcallstrategy_request_kwargs"
+    ],
+    "6": [
+      "scripts_check_anthropic_mock",
+      "scripts_check_anthropic_mock_handler",
+      "scripts_check_anthropic_mock_main",
+      "src_harness_models_adapters_anthropic_anthropicadapter",
+      "src_harness_models_adapters_anthropic_anthropicadapter_aclose",
+      "src_harness_models_adapters_anthropic_anthropicadapter_describe",
+      "src_harness_models_adapters_anthropic_anthropicadapter_encode_messages",
+      "src_harness_models_adapters_anthropic_anthropicadapter_encode_tools",
+      "src_harness_models_adapters_anthropic_anthropicadapter_init",
+      "src_harness_models_adapters_anthropic_anthropicadapter_stream",
+      "src_harness_models_adapters_anthropic_py_any",
+      "src_harness_models_adapters_anthropic_py_asyncclient",
+      "src_harness_models_adapters_anthropic_rationale_220",
+      "src_harness_tools_init"
+    ],
+    "7": [
+      "src_harness_tools_builtin_fs",
+      "src_harness_tools_builtin_fs_bash",
+      "src_harness_tools_builtin_fs_bashargs",
+      "src_harness_tools_builtin_fs_py_basemodel",
+      "src_harness_tools_builtin_fs_py_path",
+      "src_harness_tools_builtin_fs_py_register",
+      "src_harness_tools_builtin_fs_rationale_1",
+      "src_harness_tools_builtin_fs_rationale_78",
+      "src_harness_tools_builtin_fs_read_file",
+      "src_harness_tools_builtin_fs_readargs",
+      "src_harness_tools_builtin_fs_resolve",
+      "src_harness_tools_builtin_fs_verify",
+      "src_harness_tools_builtin_fs_write_file",
+      "src_harness_tools_builtin_fs_writeargs"
+    ],
+    "8": [
+      "src_harness_models_adapters_openai_compat_finalize",
+      "src_harness_models_adapters_openai_compat_openaicompatadapter",
+      "src_harness_models_adapters_openai_compat_openaicompatadapter_aclose",
+      "src_harness_models_adapters_openai_compat_openaicompatadapter_describe",
+      "src_harness_models_adapters_openai_compat_openaicompatadapter_encode_messages",
+      "src_harness_models_adapters_openai_compat_openaicompatadapter_encode_tools",
+      "src_harness_models_adapters_openai_compat_openaicompatadapter_init",
+      "src_harness_models_adapters_openai_compat_openaicompatadapter_stream",
+      "src_harness_models_adapters_openai_compat_openaicompatadapter_usage",
+      "src_harness_models_adapters_openai_compat_py_any",
+      "src_harness_models_adapters_openai_compat_py_asyncclient",
+      "src_harness_models_adapters_openai_compat_rationale_197"
+    ],
+    "9": [
+      "src_harness_tools_builtin_graph",
+      "src_harness_tools_builtin_graph_explainargs",
+      "src_harness_tools_builtin_graph_graph_explain",
+      "src_harness_tools_builtin_graph_graph_path",
+      "src_harness_tools_builtin_graph_graph_query",
+      "src_harness_tools_builtin_graph_graph_refresh",
+      "src_harness_tools_builtin_graph_pathargs",
+      "src_harness_tools_builtin_graph_py_basemodel",
+      "src_harness_tools_builtin_graph_py_register",
+      "src_harness_tools_builtin_graph_queryargs",
+      "src_harness_tools_builtin_graph_rationale_1",
+      "src_harness_tools_builtin_graph_refreshargs"
+    ],
+    "10": [
+      "pkg_harness"
+    ],
+    "11": [
+      "src_harness_context_init"
+    ],
+    "12": [
+      "src_harness_eval_init"
+    ],
+    "13": [
+      "src_harness_init"
+    ],
+    "14": [
+      "src_harness_models_adapters_init"
+    ],
+    "15": [
+      "src_harness_models_init"
+    ],
+    "16": [
+      "src_harness_runtime_init"
+    ]
+  },
+  "cohesion": {
+    "0": 0.09175377468060394,
+    "1": 0.11612903225806452,
+    "2": 0.15862068965517243,
+    "3": 0.13333333333333333,
+    "4": 0.11428571428571428,
+    "5": 0.17647058823529413,
+    "6": 0.17582417582417584,
+    "7": 0.26373626373626374,
+    "8": 0.22727272727272727,
+    "9": 0.3181818181818182,
+    "10": 1.0,
+    "11": 1.0,
+    "12": 1.0,
+    "13": 1.0,
+    "14": 1.0,
+    "15": 1.0,
+    "16": 1.0
+  },
+  "gods": [
+    {
+      "id": "src_harness_ir_message",
+      "label": "Message",
+      "degree": 32
+    },
+    {
+      "id": "src_harness_ir_toolspec",
+      "label": "ToolSpec",
+      "degree": 29
+    },
+    {
+      "id": "src_harness_models_capabilities_modelcaps",
+      "label": "ModelCaps",
+      "degree": 27
+    },
+    {
+      "id": "src_harness_context_retrieval_graphport",
+      "label": "GraphPort",
+      "degree": 16
+    },
+    {
+      "id": "src_harness_models_gateway_gateway",
+      "label": "Gateway",
+      "degree": 15
+    },
+    {
+      "id": "src_harness_ir_usage",
+      "label": "Usage",
+      "degree": 12
+    },
+    {
+      "id": "src_harness_ir_delta",
+      "label": "Delta",
+      "degree": 12
+    },
+    {
+      "id": "src_harness_models_base_adaptererror",
+      "label": "AdapterError",
+      "degree": 12
+    },
+    {
+      "id": "src_harness_ir_toolcallblock",
+      "label": "ToolCallBlock",
+      "degree": 11
+    },
+    {
+      "id": "src_harness_models_shim_init_select_strategy",
+      "label": "select_strategy()",
+      "degree": 11
+    }
+  ],
+  "surprises": [
+    {
+      "source": "main()",
+      "target": "AnthropicAdapter",
+      "source_files": [
+        "scripts/check_anthropic_mock.py",
+        "src/harness/models/adapters/anthropic.py"
+      ],
+      "confidence": "INFERRED",
+      "relation": "calls",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories"
+    },
+    {
+      "source": "main()",
+      "target": "Gateway",
+      "source_files": [
+        "scripts/check_anthropic_mock.py",
+        "src/harness/models/gateway.py"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "main()",
+      "target": "ToolResultBlock",
+      "source_files": [
+        "scripts/check_openai_roundtrip.py",
+        "src/harness/ir.py"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "main()",
+      "target": "OpenAICompatAdapter",
+      "source_files": [
+        "scripts/check_openai_roundtrip.py",
+        "src/harness/models/adapters/openai_compat.py"
+      ],
+      "confidence": "EXTRACTED",
+      "relation": "calls",
+      "why": "connects across different repos/directories; bridges separate communities"
+    },
+    {
+      "source": "_FakeProc",
+      "target": "GraphUnavailable",
+      "source_files": [
+        "tests/test_graph_retrieval.py",
+        "src/harness/context/retrieval.py"
+      ],
+      "confidence": "INFERRED",
+      "relation": "uses",
+      "why": "inferred connection - not explicitly stated in source; connects across different repos/directories"
+    }
+  ],
+  "tokens": {
+    "input": 0,
+    "output": 0
+  }
+}
