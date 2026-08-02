@@ -82,6 +82,13 @@ async def test_hello_lists_roles_and_models():
     assert "anthropic/opus-5" in reply["models"]
 
 
+async def test_hello_reports_api_key_env_so_the_ui_knows_what_to_ask_for():
+    session = Session(gateway=Gateway())
+    reply = session.hello()
+    assert reply["models"]["anthropic/opus-5"]["api_key_env"] == "ANTHROPIC_API_KEY"
+    assert reply["models"]["local/qwen3-8b"]["api_key_env"] is None
+
+
 async def test_reset_clears_conversation_history():
     session = Session(gateway=Gateway())
     session.messages.append(Message.text("user", "hi"))
@@ -127,3 +134,236 @@ async def test_add_model_with_missing_fields_surfaces_as_error_event():
     events = [e async for e in session.handle_client_message({"type": "add_model", "id": "local/x"})]
     assert len(events) == 1
     assert events[0]["type"] == "error"
+
+
+async def test_azure_login_success_surfaces_account(monkeypatch):
+    from harness.models.adapters import azure_openai
+
+    async def fake_sign_in():
+        return "alex@example.com"
+
+    monkeypatch.setattr(azure_openai, "sign_in", fake_sign_in)
+    session = Session(gateway=Gateway())
+
+    events = [e async for e in session.handle_client_message({"type": "azure_login"})]
+
+    assert events == [{"type": "azure_login_ok", "account": "alex@example.com"}]
+
+
+async def test_azure_login_failure_surfaces_as_error_event(monkeypatch):
+    from harness.models.adapters import azure_openai
+
+    async def fake_sign_in():
+        raise RuntimeError("user declined consent")
+
+    monkeypatch.setattr(azure_openai, "sign_in", fake_sign_in)
+    session = Session(gateway=Gateway())
+
+    events = [e async for e in session.handle_client_message({"type": "azure_login"})]
+
+    assert len(events) == 1
+    assert events[0]["type"] == "error"
+    assert "user declined consent" in events[0]["message"]
+
+
+async def test_azure_list_deployments_returns_deployment_names(monkeypatch):
+    from harness.models.adapters import azure_openai
+
+    async def fake_list_deployments(endpoint, api_version):
+        assert endpoint == "https://my-resource.openai.azure.com"
+        return ["gpt-4o", "gpt-4o-mini"]
+
+    monkeypatch.setattr(azure_openai, "list_deployments", fake_list_deployments)
+    session = Session(gateway=Gateway())
+
+    events = [
+        e
+        async for e in session.handle_client_message(
+            {"type": "azure_list_deployments", "endpoint": "https://my-resource.openai.azure.com"}
+        )
+    ]
+
+    assert events == [{"type": "azure_deployments", "deployments": ["gpt-4o", "gpt-4o-mini"]}]
+
+
+async def test_azure_list_deployments_failure_surfaces_as_error_event(monkeypatch):
+    from harness.models.adapters import azure_openai
+
+    async def fake_list_deployments(endpoint, api_version):
+        raise RuntimeError("not signed in to Azure -- call sign_in() first")
+
+    monkeypatch.setattr(azure_openai, "list_deployments", fake_list_deployments)
+    session = Session(gateway=Gateway())
+
+    events = [
+        e
+        async for e in session.handle_client_message(
+            {"type": "azure_list_deployments", "endpoint": "https://my-resource.openai.azure.com"}
+        )
+    ]
+
+    assert len(events) == 1
+    assert events[0]["type"] == "error"
+
+
+async def test_aws_sso_login_emits_verification_then_ok(monkeypatch):
+    from harness.models.adapters import aws_sso
+
+    class _Auth:
+        verification_uri_complete = "https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH"
+        user_code = "ABCD-EFGH"
+
+    async def fake_start(start_url, region):
+        assert start_url == "https://my-org.awsapps.com/start"
+        assert region == "us-east-1"
+        return _Auth()
+
+    async def fake_poll(auth, region, start_url):
+        return "sso-token"
+
+    monkeypatch.setattr(aws_sso, "start_device_authorization", fake_start)
+    monkeypatch.setattr(aws_sso, "poll_for_token", fake_poll)
+    monkeypatch.setattr("webbrowser.open", lambda url: True)
+    session = Session(gateway=Gateway())
+
+    events = [
+        e
+        async for e in session.handle_client_message(
+            {"type": "aws_sso_login", "start_url": "https://my-org.awsapps.com/start", "region": "us-east-1"}
+        )
+    ]
+
+    assert events == [
+        {
+            "type": "aws_sso_verification",
+            "verification_uri": "https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH",
+            "user_code": "ABCD-EFGH",
+        },
+        {"type": "aws_sso_login_ok"},
+    ]
+
+
+async def test_aws_sso_login_poll_failure_surfaces_as_error_after_verification(monkeypatch):
+    from harness.models.adapters import aws_sso
+
+    class _Auth:
+        verification_uri_complete = "https://device.sso.us-east-1.amazonaws.com/?user_code=ABCD-EFGH"
+        user_code = "ABCD-EFGH"
+
+    async def fake_start(start_url, region):
+        return _Auth()
+
+    async def fake_poll(auth, region, start_url):
+        raise TimeoutError("AWS SSO sign-in timed out")
+
+    monkeypatch.setattr(aws_sso, "start_device_authorization", fake_start)
+    monkeypatch.setattr(aws_sso, "poll_for_token", fake_poll)
+    monkeypatch.setattr("webbrowser.open", lambda url: True)
+    session = Session(gateway=Gateway())
+
+    events = [
+        e
+        async for e in session.handle_client_message(
+            {"type": "aws_sso_login", "start_url": "https://my-org.awsapps.com/start", "region": "us-east-1"}
+        )
+    ]
+
+    assert events[0]["type"] == "aws_sso_verification"
+    assert events[1]["type"] == "error"
+
+
+async def test_aws_list_accounts_and_roles(monkeypatch):
+    from harness.models.adapters import aws_sso
+
+    async def fake_list_accounts(start_url, region):
+        return [{"account_id": "111111111111", "account_name": "prod"}]
+
+    async def fake_list_roles(start_url, region, account_id):
+        assert account_id == "111111111111"
+        return ["BedrockUser"]
+
+    monkeypatch.setattr(aws_sso, "list_accounts", fake_list_accounts)
+    monkeypatch.setattr(aws_sso, "list_account_roles", fake_list_roles)
+    session = Session(gateway=Gateway())
+
+    accounts_events = [
+        e
+        async for e in session.handle_client_message(
+            {"type": "aws_list_accounts", "start_url": "https://my-org.awsapps.com/start", "region": "us-east-1"}
+        )
+    ]
+    roles_events = [
+        e
+        async for e in session.handle_client_message(
+            {
+                "type": "aws_list_roles",
+                "start_url": "https://my-org.awsapps.com/start",
+                "region": "us-east-1",
+                "account_id": "111111111111",
+            }
+        )
+    ]
+
+    assert accounts_events == [{"type": "aws_accounts", "accounts": [{"account_id": "111111111111", "account_name": "prod"}]}]
+    assert roles_events == [{"type": "aws_roles", "roles": ["BedrockUser"]}]
+
+
+async def test_aws_list_models_with_sso_credentials(monkeypatch):
+    from harness.models.adapters import aws_sso, bedrock
+
+    class _Creds:
+        access_key_id = "AKIA..."
+        secret_access_key = "secret"
+        session_token = "token"
+
+    async def fake_get_role_credentials(start_url, region, account_id, role_name):
+        assert (start_url, region, account_id, role_name) == (
+            "https://my-org.awsapps.com/start",
+            "us-east-1",
+            "111111111111",
+            "BedrockUser",
+        )
+        return _Creds()
+
+    async def fake_list_foundation_models(region, creds):
+        assert region == "us-east-1"
+        assert creds is not None
+        return [{"model_id": "anthropic.claude-3-5-sonnet-20241022-v2:0", "model_name": "Claude 3.5 Sonnet"}]
+
+    monkeypatch.setattr(aws_sso, "get_role_credentials", fake_get_role_credentials)
+    monkeypatch.setattr(bedrock, "list_foundation_models", fake_list_foundation_models)
+    session = Session(gateway=Gateway())
+
+    events = [
+        e
+        async for e in session.handle_client_message(
+            {
+                "type": "aws_list_models",
+                "region": "us-east-1",
+                "start_url": "https://my-org.awsapps.com/start",
+                "account_id": "111111111111",
+                "role_name": "BedrockUser",
+            }
+        )
+    ]
+
+    assert events == [
+        {"type": "aws_models", "models": [{"model_id": "anthropic.claude-3-5-sonnet-20241022-v2:0", "model_name": "Claude 3.5 Sonnet"}]}
+    ]
+
+
+async def test_aws_list_models_without_sso_uses_default_credential_chain(monkeypatch):
+    from harness.models.adapters import bedrock
+
+    async def fake_list_foundation_models(region, creds):
+        assert creds is None
+        return []
+
+    monkeypatch.setattr(bedrock, "list_foundation_models", fake_list_foundation_models)
+    session = Session(gateway=Gateway())
+
+    events = [
+        e async for e in session.handle_client_message({"type": "aws_list_models", "region": "us-east-1"})
+    ]
+
+    assert events == [{"type": "aws_models", "models": []}]

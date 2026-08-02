@@ -19,6 +19,8 @@ interface Props {
   roles: Record<string, string>;
   models: Record<string, ModelInfo>;
   onSelectModel: (role: string) => void;
+  needsProviderKey: boolean;
+  onOpenSettings: () => void;
 }
 
 function buildWireText(draft: string, attachments: AttachedFile[]): string {
@@ -29,7 +31,18 @@ function buildWireText(draft: string, attachments: AttachedFile[]): string {
   return `${files}\n\n${draft}`;
 }
 
-export default function Chat({ entries, sending, onSend, usage, model, roles, models, onSelectModel }: Props) {
+export default function Chat({
+  entries,
+  sending,
+  onSend,
+  usage,
+  model,
+  roles,
+  models,
+  onSelectModel,
+  needsProviderKey,
+  onOpenSettings,
+}: Props) {
   const [draft, setDraft] = useState("");
   const unboundModels = Object.keys(models).filter((id) => !Object.values(roles).includes(id));
   const [attachments, setAttachments] = useState<AttachedFile[]>([]);
@@ -72,6 +85,11 @@ export default function Chat({ entries, sending, onSend, usage, model, roles, mo
             <p className="chat-empty-tagline">
               Search the repo, edit files, run tests. Tell me the goal and I&rsquo;ll handle the mechanical parts.
             </p>
+            {needsProviderKey && (
+              <button className="chat-empty-cta" onClick={onOpenSettings}>
+                Connect an LLM provider to get started →
+              </button>
+            )}
           </div>
         )}
         {entries.map((entry, i) => {

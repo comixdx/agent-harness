@@ -69,6 +69,34 @@ export class HarnessClient {
     this.send({ type: "add_model", ...fields });
   }
 
+  azureLogin(): void {
+    this.send({ type: "azure_login" });
+  }
+
+  azureListDeployments(endpoint: string, apiVersion?: string): void {
+    this.send({ type: "azure_list_deployments", endpoint, api_version: apiVersion });
+  }
+
+  awsSsoLogin(startUrl: string, region: string): void {
+    this.send({ type: "aws_sso_login", start_url: startUrl, region });
+  }
+
+  awsListAccounts(startUrl: string, region: string): void {
+    this.send({ type: "aws_list_accounts", start_url: startUrl, region });
+  }
+
+  awsListRoles(startUrl: string, region: string, accountId: string): void {
+    this.send({ type: "aws_list_roles", start_url: startUrl, region, account_id: accountId });
+  }
+
+  awsListModels(region: string, sso?: { startUrl: string; accountId: string; roleName: string }): void {
+    this.send({
+      type: "aws_list_models",
+      region,
+      ...(sso ? { start_url: sso.startUrl, account_id: sso.accountId, role_name: sso.roleName } : {}),
+    });
+  }
+
   close(): void {
     this.closed = true;
     this.ws?.close();

@@ -22,6 +22,8 @@ from .shim import ToolCallStrategy, select_strategy
 _ADAPTERS: dict[str, str] = {
     "openai_compat": "harness.models.adapters.openai_compat:OpenAICompatAdapter",
     "anthropic": "harness.models.adapters.anthropic:AnthropicAdapter",
+    "azure_openai": "harness.models.adapters.azure_openai:AzureOpenAIAdapter",
+    "bedrock": "harness.models.adapters.bedrock:BedrockAdapter",
 }
 
 # Models registered from the UI (e.g. "add a local Ollama model") land here

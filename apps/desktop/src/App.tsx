@@ -24,6 +24,14 @@ export default function App() {
   const [entries, dispatch] = useReducer(chatReducer, [] as ChatEntry[]);
   const [sending, setSending] = useState(false);
   const [usage, setUsage] = useState<Usage>({ input_tokens: 0, output_tokens: 0, cost_usd: 0 });
+  const [configuredKeys, setConfiguredKeys] = useState<string[]>([]);
+
+  useEffect(() => {
+    // Settings manages saving/clearing keys itself; re-check whenever the
+    // user comes back to Chat so the "connect a provider" nudge clears once
+    // they've actually added one, without wiring cross-component state.
+    if (tab === "chat") window.harnessDesktop?.listApiKeys?.().then(setConfiguredKeys);
+  }, [tab]);
 
   useEffect(() => {
     const offStatus = client.onStatus(setConnected);
@@ -111,6 +119,14 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  const hostedEnvVars = new Set(
+    Object.values(models)
+      .map((m) => m.api_key_env)
+      .filter((env): env is string => !!env),
+  );
+  const needsProviderKey =
+    hostedEnvVars.size > 0 && !configuredKeys.some((env) => hostedEnvVars.has(env));
+
   return (
     <div className="app">
       <Sidebar tab={tab} onTab={setTab} connected={connected} onNewSession={handleNewSession} />
@@ -125,6 +141,8 @@ export default function App() {
             roles={roles}
             models={models}
             onSelectModel={setSelectedModel}
+            needsProviderKey={needsProviderKey}
+            onOpenSettings={() => setTab("settings")}
           />
         )}
         {tab === "settings" && (

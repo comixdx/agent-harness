@@ -8,4 +8,7 @@ contextBridge.exposeInMainWorld("harnessDesktop", {
   pickFiles: () => ipcRenderer.invoke("dialog:open-files"),
   saveFile: (suggestedPath: string, content: string) =>
     ipcRenderer.invoke("dialog:save-file", suggestedPath, content),
+  listApiKeys: () => ipcRenderer.invoke("keys:list"),
+  setApiKey: (envVar: string, value: string) => ipcRenderer.invoke("keys:set", envVar, value),
+  clearApiKey: (envVar: string) => ipcRenderer.invoke("keys:clear", envVar),
 });

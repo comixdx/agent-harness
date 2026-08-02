@@ -17,6 +17,14 @@ Wire protocol (JSON objects, one per WebSocket text frame):
     {"type": "reset"}
     {"type": "add_model", "id": "local/my-ollama", "model": "llama3.1:8b",
      "base_url": "http://localhost:11434/v1", ...ModelCaps fields}
+    {"type": "azure_login"}
+    {"type": "azure_list_deployments", "endpoint": "https://my-resource.openai.azure.com",
+     "api_version": "2024-10-21"}
+    {"type": "aws_sso_login", "start_url": "https://my-org.awsapps.com/start", "region": "us-east-1"}
+    {"type": "aws_list_accounts", "start_url": "...", "region": "..."}
+    {"type": "aws_list_roles", "start_url": "...", "region": "...", "account_id": "..."}
+    {"type": "aws_list_models", "region": "...",
+     "start_url"/"account_id"/"role_name": "..." (omit all three to use boto3's default credential chain)}
 
   server -> client
     {"type": "ready", "roles": {...}, "models": {...}}
@@ -28,6 +36,13 @@ Wire protocol (JSON objects, one per WebSocket text frame):
     {"type": "usage", "input_tokens", "output_tokens", "cost_usd"}
     {"type": "turn_done"}
     {"type": "error", "message": "..."}
+    {"type": "azure_login_ok", "account": "alex@example.com"}
+    {"type": "azure_deployments", "deployments": ["gpt-4o", ...]}
+    {"type": "aws_sso_verification", "verification_uri", "user_code"}  -- open/show this, then wait
+    {"type": "aws_sso_login_ok"}
+    {"type": "aws_accounts", "accounts": [{"account_id", "account_name"}, ...]}
+    {"type": "aws_roles", "roles": ["RoleName", ...]}
+    {"type": "aws_models", "models": [{"model_id", "model_name"}, ...]}
 """
 
 from __future__ import annotations
@@ -150,6 +165,101 @@ class Session:
         self.gateway.add_model(caps)
         return self.hello()
 
+    async def azure_login(self) -> dict[str, Any]:
+        """Interactively sign in to Entra ID (opens a browser). Failures here
+        are user-facing (declined consent, timeout, no network) rather than
+        programming errors, so they're reported as an error event, not raised."""
+        from ..models.adapters import azure_openai
+
+        try:
+            account = await azure_openai.sign_in()
+        except Exception as exc:  # noqa: BLE001 -- any failure just becomes an error event
+            return {"type": "error", "message": f"Azure sign-in failed: {exc}"}
+        return {"type": "azure_login_ok", "account": account}
+
+    async def azure_list_deployments(self, msg: dict[str, Any]) -> dict[str, Any]:
+        from ..models.adapters import azure_openai
+
+        try:
+            deployments = await azure_openai.list_deployments(
+                msg["endpoint"], msg.get("api_version", azure_openai.DEFAULT_API_VERSION)
+            )
+        except Exception as exc:  # noqa: BLE001 -- network/auth failures, not bugs
+            return {"type": "error", "message": f"Could not list Azure deployments: {exc}"}
+        return {"type": "azure_deployments", "deployments": deployments}
+
+    async def aws_sso_login(self, msg: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+        """Device-authorization sign-in: yields the verification code/URL
+        first so the UI can show it immediately, then blocks (via a background
+        thread) until the user confirms in their browser or the code expires."""
+        from ..models.adapters import aws_sso
+
+        start_url, region = msg["start_url"], msg["region"]
+        try:
+            auth = await aws_sso.start_device_authorization(start_url, region)
+        except Exception as exc:  # noqa: BLE001 -- user-facing failure, not a bug
+            yield {"type": "error", "message": f"AWS SSO sign-in failed: {exc}"}
+            return
+
+        yield {
+            "type": "aws_sso_verification",
+            "verification_uri": auth.verification_uri_complete,
+            "user_code": auth.user_code,
+        }
+
+        import webbrowser
+
+        try:
+            webbrowser.open(auth.verification_uri_complete)
+        except Exception:  # noqa: BLE001, S110 -- the UI still shows the link either way
+            pass
+
+        try:
+            await aws_sso.poll_for_token(auth, region, start_url)
+        except Exception as exc:  # noqa: BLE001
+            yield {"type": "error", "message": f"AWS SSO sign-in failed: {exc}"}
+            return
+        yield {"type": "aws_sso_login_ok"}
+
+    async def aws_list_accounts(self, msg: dict[str, Any]) -> dict[str, Any]:
+        from ..models.adapters import aws_sso
+
+        try:
+            accounts = await aws_sso.list_accounts(msg["start_url"], msg["region"])
+        except Exception as exc:  # noqa: BLE001
+            return {"type": "error", "message": f"Could not list AWS accounts: {exc}"}
+        return {"type": "aws_accounts", "accounts": accounts}
+
+    async def aws_list_roles(self, msg: dict[str, Any]) -> dict[str, Any]:
+        from ..models.adapters import aws_sso
+
+        try:
+            roles = await aws_sso.list_account_roles(msg["start_url"], msg["region"], msg["account_id"])
+        except Exception as exc:  # noqa: BLE001
+            return {"type": "error", "message": f"Could not list AWS roles: {exc}"}
+        return {"type": "aws_roles", "roles": roles}
+
+    async def aws_list_models(self, msg: dict[str, Any]) -> dict[str, Any]:
+        """Lists Bedrock foundation models in `region`. With `start_url` given,
+        mints SSO role credentials first; otherwise falls back to boto3's
+        normal default credential chain."""
+        from ..models.adapters import aws_sso, bedrock
+
+        region = msg["region"]
+        creds = None
+        if msg.get("start_url"):
+            try:
+                creds = await aws_sso.get_role_credentials(
+                    msg["start_url"], region, msg["account_id"], msg["role_name"]
+                )
+            except Exception as exc:  # noqa: BLE001
+                return {"type": "error", "message": f"Could not get AWS role credentials: {exc}"}
+        try:
+            models = await bedrock.list_foundation_models(region, creds)
+        except Exception as exc:  # noqa: BLE001
+            return {"type": "error", "message": f"Could not list Bedrock models: {exc}"}
+        return {"type": "aws_models", "models": models}
+
     def hello(self) -> dict[str, Any]:
         return {
             "type": "ready",
@@ -160,6 +270,7 @@ class Session:
                     "local": caps.local,
                     "context_window": caps.context_window,
                     "native_tools": caps.native_tools,
+                    "api_key_env": caps.api_key_env,
                 }
                 for mid, caps in self.gateway.registry.models.items()
             },
@@ -177,6 +288,19 @@ class Session:
                     yield event
             elif kind == "add_model":
                 yield self.add_model(msg)
+            elif kind == "azure_login":
+                yield await self.azure_login()
+            elif kind == "azure_list_deployments":
+                yield await self.azure_list_deployments(msg)
+            elif kind == "aws_sso_login":
+                async for event in self.aws_sso_login(msg):
+                    yield event
+            elif kind == "aws_list_accounts":
+                yield await self.aws_list_accounts(msg)
+            elif kind == "aws_list_roles":
+                yield await self.aws_list_roles(msg)
+            elif kind == "aws_list_models":
+                yield await self.aws_list_models(msg)
             else:
                 yield {"type": "error", "message": f"unknown message type {kind!r}"}
         except (KeyError, ValueError, OSError, ValidationError) as exc:

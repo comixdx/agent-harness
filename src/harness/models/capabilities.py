@@ -25,7 +25,7 @@ class ModelCaps(BaseModel):
     """
 
     id: str  # harness-side name, e.g. "local/qwen3-8b"
-    provider: Literal["openai_compat", "anthropic", "gemini", "bedrock"]
+    provider: Literal["openai_compat", "anthropic", "gemini", "bedrock", "azure_openai"]
     model: str  # the string the provider expects on the wire
     base_url: str | None = None
     api_key_env: str | None = None
@@ -52,6 +52,11 @@ class ModelCaps(BaseModel):
     def local(self) -> bool:
         # A model is local if it needs no credential. Keying off price would
         # mislabel any hosted model whose pricing simply hasn't been filled in.
+        # Cloud-identity providers authenticate via a signed-in session rather
+        # than an api_key_env var, so they're never "local" even though that
+        # field is unset for them.
+        if self.provider in ("azure_openai", "bedrock"):
+            return False
         return self.api_key_env is None
 
     def cost(self, input_tokens: int, output_tokens: int) -> float | None:

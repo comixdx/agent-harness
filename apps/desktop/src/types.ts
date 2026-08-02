@@ -3,6 +3,7 @@ export interface ModelInfo {
   local: boolean;
   context_window: number;
   native_tools: boolean;
+  api_key_env: string | null;
 }
 
 export type ServerEvent =
@@ -14,7 +15,14 @@ export type ServerEvent =
   | { type: "tool_result"; call_id: string; content: string; is_error: boolean }
   | { type: "usage"; input_tokens: number; output_tokens: number; cost_usd: number | null }
   | { type: "turn_done"; stop_reason?: string }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "azure_login_ok"; account: string }
+  | { type: "azure_deployments"; deployments: string[] }
+  | { type: "aws_sso_verification"; verification_uri: string; user_code: string }
+  | { type: "aws_sso_login_ok" }
+  | { type: "aws_accounts"; accounts: { account_id: string; account_name: string }[] }
+  | { type: "aws_roles"; roles: string[] }
+  | { type: "aws_models"; models: { model_id: string; model_name: string }[] };
 
 export interface AttachedFile {
   path: string;
@@ -29,6 +37,9 @@ declare global {
       wsUrl: string;
       pickFiles?: () => Promise<AttachedFile[]>;
       saveFile?: (suggestedPath: string, content: string) => Promise<string | null>;
+      listApiKeys?: () => Promise<string[]>;
+      setApiKey?: (envVar: string, value: string) => Promise<boolean>;
+      clearApiKey?: (envVar: string) => Promise<boolean>;
     };
   }
 }
