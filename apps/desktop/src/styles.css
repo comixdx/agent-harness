@@ -309,35 +309,51 @@ body {
   border-top: 1px solid var(--border);
 }
 
-.composer textarea {
-  resize: none;
-  height: 44px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--text);
-  font-family: inherit;
-  font-size: 13px;
-}
-
 .composer-row {
   display: flex;
   gap: 8px;
   align-items: center;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 6px 8px;
+}
+
+.composer-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  height: 28px;
+  max-height: 120px;
+  padding: 4px 6px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.composer-input:focus {
+  outline: none;
 }
 
 .composer-attach {
-  width: 32px;
-  height: 32px;
+  width: 28px;
+  height: 28px;
   flex-shrink: 0;
-  border-radius: 8px;
-  border: 1px solid var(--border);
-  background: var(--bg-elevated);
-  color: var(--text);
+  border-radius: 50%;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
   cursor: pointer;
-  font-size: 16px;
+  font-size: 18px;
   line-height: 1;
+}
+
+.composer-attach:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--text);
 }
 
 .composer-attach:disabled {
@@ -425,25 +441,32 @@ body {
 }
 
 .composer-model {
-  flex: 1;
+  flex: 0 1 auto;
   min-width: 0;
-  padding: 6px 10px;
-  border-radius: 8px;
+  max-width: 200px;
+  padding: 4px 8px;
+  border-radius: 14px;
   border: 1px solid var(--border);
-  background: var(--bg-elevated);
+  background: var(--bg);
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 11px;
 }
 
 .composer-send {
-  padding: 0 18px;
+  width: 32px;
   height: 32px;
-  border-radius: 8px;
+  flex-shrink: 0;
+  padding: 0;
+  border-radius: 50%;
   border: none;
   background: var(--accent);
   color: white;
   cursor: pointer;
-  font-size: 13px;
+  font-size: 15px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .composer-send:disabled {

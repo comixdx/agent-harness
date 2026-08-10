@@ -19,7 +19,8 @@ tokenizers = ["tiktoken>=0.7", "tokenizers>=0.19"]
 desktop = ["websockets>=13"]
 azure = ["azure-identity>=1.17"]
 bedrock = ["boto3>=1.34"]
-all = ["harness[graph,mcp,tokenizers,desktop,azure,bedrock]"]
+documents = ["python-docx>=1.1", "openpyxl>=3.1", "pypdf>=5.0", "Pillow>=10.4"]
+all = ["harness[graph,mcp,tokenizers,desktop,azure,bedrock,documents]"]
 
 [project.scripts]
 harness = "harness.cli:app"

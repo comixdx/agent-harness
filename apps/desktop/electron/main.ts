@@ -98,7 +98,7 @@ ipcMain.handle("dialog:open-files", async () => {
   });
   if (result.canceled) return [];
 
-  return result.filePaths.map(readAttachedFile);
+  return result.filePaths.map((filePath) => readAttachedFile(filePath, REPO_ROOT));
 });
 
 ipcMain.handle("dialog:save-file", async (_event, suggestedPath: string, content: string) => {

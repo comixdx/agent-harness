@@ -57,7 +57,6 @@ import orjson
 from pydantic import ValidationError
 
 from ..ir import Message, TextBlock, ThinkingBlock, Usage
-from ..models.base import AdapterError
 from ..models.capabilities import ModelCaps
 from ..models.gateway import Gateway
 from ..prompts import DEFAULT_SYSTEM as SYSTEM
@@ -109,8 +108,12 @@ class Session:
                         }
                     elif delta.kind == "usage" and delta.usage:
                         usage = delta.usage
-            except AdapterError as exc:
-                yield {"type": "error", "message": str(exc)}
+            except Exception as exc:  # noqa: BLE001 -- a mid-stream failure (auth, network,
+                # or an incomplete provider/shim feature, e.g. the GBNF grammar
+                # converter's limited schema support) must surface as a chat
+                # error, not silently kill the whole WS connection and leave
+                # the client's "sending" spinner stuck forever.
+                yield {"type": "error", "message": f"{type(exc).__name__}: {exc}"}
                 return
 
             content: list[Any] = []

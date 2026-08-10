@@ -29,6 +29,8 @@ export interface AttachedFile {
   name: string;
   content: string;
   truncated: boolean;
+  kind: "text" | "document" | "unsupported-binary";
+  workspacePath?: string;
 }
 
 declare global {

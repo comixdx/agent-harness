@@ -26,7 +26,14 @@ interface Props {
 function buildWireText(draft: string, attachments: AttachedFile[]): string {
   if (attachments.length === 0) return draft;
   const files = attachments
-    .map((a) => `--- file: ${a.path} ---\n\`\`\`\n${a.content}\n\`\`\`${a.truncated ? "\n(truncated)" : ""}`)
+    .map((a) => {
+      if (a.kind === "text") {
+        return `--- file: ${a.path} ---\n\`\`\`\n${a.content}\n\`\`\`${a.truncated ? "\n(truncated)" : ""}`;
+      }
+      // "document" and "unsupported-binary" attachments carry an instruction,
+      // not raw content -- a code fence would just be misleading here.
+      return `--- file: ${a.path} ---\n${a.content}`;
+    })
     .join("\n\n");
   return `${files}\n\n${draft}`;
 }
@@ -134,7 +141,11 @@ export default function Chat({
         {attachments.length > 0 && (
           <div className="attachment-chips attachment-chips-draft">
             {attachments.map((a) => (
-              <span key={a.path} className="attachment-chip">
+              <span
+                key={a.path}
+                className="attachment-chip"
+                title={a.kind === "document" ? `Copied to ${a.workspacePath}` : undefined}
+              >
                 📎 {a.name}
                 <button className="attachment-remove" onClick={() => removeAttachment(a.path)}>
                   ×
@@ -143,29 +154,32 @@ export default function Chat({
             ))}
           </div>
         )}
-        <textarea
-          value={draft}
-          placeholder="Give the agent a task…"
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === "Enter" && !e.shiftKey) {
-              e.preventDefault();
-              submit();
-            }
-          }}
-          disabled={sending}
-        />
         <div className="composer-row">
           {canAttach && (
             <button className="composer-attach" onClick={attachFiles} disabled={sending} title="Attach files">
               +
             </button>
           )}
+          <textarea
+            className="composer-input"
+            rows={1}
+            value={draft}
+            placeholder="Give the agent a task…"
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                submit();
+              }
+            }}
+            disabled={sending}
+          />
           <select
             className="composer-model"
             value={model}
             onChange={(e) => onSelectModel(e.target.value)}
             disabled={sending}
+            title="Model"
           >
             {Object.entries(roles).map(([role, m]) => (
               <option key={role} value={role}>
@@ -186,8 +200,9 @@ export default function Chat({
             className="composer-send"
             onClick={submit}
             disabled={sending || (!draft.trim() && attachments.length === 0)}
+            title={sending ? "Working…" : "Send"}
           >
-            {sending ? "Working…" : "Send"}
+            {sending ? "…" : "↑"}
           </button>
         </div>
       </div>

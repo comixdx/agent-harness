@@ -38,6 +38,30 @@ async def test_text_only_turn_emits_deltas_then_usage_then_done():
     assert session.messages[1].flat_text() == "Hello world"
 
 
+async def test_unexpected_mid_stream_exception_surfaces_as_error_not_a_crash():
+    """Regression test: a NotImplementedError from an incomplete shim (e.g.
+    the GBNF grammar converter hitting a schema shape it doesn't support yet)
+    used to propagate straight out of run_turn, killing the WS connection
+    instead of reaching the client as an error event."""
+    gateway = Gateway()
+
+    async def fake_stream(role, messages, tools=None, **kw):
+        raise NotImplementedError("json_schema_to_gbnf: implement object/string/enum subset")
+        yield  # pragma: no cover -- makes this an async generator
+
+    gateway.stream = fake_stream
+    session = Session(gateway=gateway)
+
+    events = [e async for e in session.run_turn("hi", "triage")]
+
+    assert events == [
+        {
+            "type": "error",
+            "message": "NotImplementedError: json_schema_to_gbnf: implement object/string/enum subset",
+        }
+    ]
+
+
 async def test_tool_call_is_invoked_and_loop_continues():
     gateway = Gateway()
     call_count = 0
