@@ -14,11 +14,21 @@ Wire protocol (JSON objects, one per WebSocket text frame):
   client -> server
     {"type": "hello"}
     {"type": "chat", "text": "...", "model": "plan"}
-    {"type": "list_dir", "path": "."}
-    {"type": "read_file", "path": "src/harness/cli.py"}
+    {"type": "reset"}
+    {"type": "add_model", "id": "local/my-ollama", "model": "llama3.1:8b",
+     "base_url": "http://localhost:11434/v1", ...ModelCaps fields}
+    {"type": "azure_login"}
+    {"type": "azure_list_deployments", "endpoint": "https://my-resource.openai.azure.com",
+     "api_version": "2024-10-21"}
+    {"type": "aws_sso_login", "start_url": "https://my-org.awsapps.com/start", "region": "us-east-1"}
+    {"type": "aws_list_accounts", "start_url": "...", "region": "..."}
+    {"type": "aws_list_roles", "start_url": "...", "region": "...", "account_id": "..."}
+    {"type": "aws_list_models", "region": "...",
+     "start_url"/"account_id"/"role_name": "..." (omit all three to use boto3's default credential chain)}
 
   server -> client
     {"type": "ready", "roles": {...}, "models": {...}}
+    {"type": "reset_ok"}
     {"type": "text_delta", "text": "..."}
     {"type": "thinking_delta", "text": "..."}
     {"type": "tool_call", "id", "name", "arguments", "recovered"}
@@ -26,8 +36,13 @@ Wire protocol (JSON objects, one per WebSocket text frame):
     {"type": "usage", "input_tokens", "output_tokens", "cost_usd"}
     {"type": "turn_done"}
     {"type": "error", "message": "..."}
-    {"type": "dir_listing", "path", "entries": [{"name", "path", "is_dir"}]}
-    {"type": "file_content", "path", "content", "truncated"}
+    {"type": "azure_login_ok", "account": "alex@example.com"}
+    {"type": "azure_deployments", "deployments": ["gpt-4o", ...]}
+    {"type": "aws_sso_verification", "verification_uri", "user_code"}  -- open/show this, then wait
+    {"type": "aws_sso_login_ok"}
+    {"type": "aws_accounts", "accounts": [{"account_id", "account_name"}, ...]}
+    {"type": "aws_roles", "roles": ["RoleName", ...]}
+    {"type": "aws_models", "models": [{"model_id", "model_name"}, ...]}
 """
 
 from __future__ import annotations
@@ -36,41 +51,26 @@ import argparse
 import asyncio
 from collections.abc import AsyncIterator
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import Any
 
 import orjson
+from pydantic import ValidationError
 
 from ..ir import Message, TextBlock, ThinkingBlock, Usage
-from ..models.base import AdapterError
+from ..models.capabilities import ModelCaps
 from ..models.gateway import Gateway
 from ..prompts import DEFAULT_SYSTEM as SYSTEM
 from ..tools import builtin  # noqa: F401  (registers tools on import)
-from ..tools.builtin.fs import WORKSPACE
 from ..tools.registry import registry
 
 MAX_TURNS = 12
-MAX_PREVIEW_BYTES = 200_000
-
-# Noise no one wants in a file-browser tree.
-_SKIP_DIRS = {
-    ".git", ".venv", "venv", "node_modules", "__pycache__",
-    ".pytest_cache", ".ruff_cache", "graphify-out",
-}
-
-
-def _safe_path(rel: str) -> Path:
-    path = (WORKSPACE / rel).resolve()
-    if not path.is_relative_to(WORKSPACE.resolve()):
-        raise ValueError(f"path escapes workspace: {rel}")
-    return path
 
 
 @dataclass
 class Session:
     """One conversation. `run_turn` is the whole agent loop as an async
     generator of wire-protocol event dicts; `handle_client_message` maps a
-    parsed client message onto it (or onto the file-browser handlers)."""
+    parsed client message onto it."""
 
     gateway: Gateway
     messages: list[Message] = field(default_factory=list)
@@ -108,8 +108,12 @@ class Session:
                         }
                     elif delta.kind == "usage" and delta.usage:
                         usage = delta.usage
-            except AdapterError as exc:
-                yield {"type": "error", "message": str(exc)}
+            except Exception as exc:  # noqa: BLE001 -- a mid-stream failure (auth, network,
+                # or an incomplete provider/shim feature, e.g. the GBNF grammar
+                # converter's limited schema support) must surface as a chat
+                # error, not silently kill the whole WS connection and leave
+                # the client's "sending" spinner stuck forever.
+                yield {"type": "error", "message": f"{type(exc).__name__}: {exc}"}
                 return
 
             content: list[Any] = []
@@ -151,6 +155,114 @@ class Session:
 
         yield {"type": "turn_done", "stop_reason": "max_turns"}
 
+    def reset(self) -> dict[str, Any]:
+        """Drop conversation history so the next `chat` starts a fresh session."""
+        self.messages.clear()
+        return {"type": "reset_ok"}
+
+    def add_model(self, msg: dict[str, Any]) -> dict[str, Any]:
+        """Register a model the user configured from the UI (e.g. a local
+        Ollama tag) and persist it so it's there on the next launch."""
+        fields = {k: v for k, v in msg.items() if k != "type"}
+        caps = ModelCaps(**fields)
+        self.gateway.add_model(caps)
+        return self.hello()
+
+    async def azure_login(self) -> dict[str, Any]:
+        """Interactively sign in to Entra ID (opens a browser). Failures here
+        are user-facing (declined consent, timeout, no network) rather than
+        programming errors, so they're reported as an error event, not raised."""
+        from ..models.adapters import azure_openai
+
+        try:
+            account = await azure_openai.sign_in()
+        except Exception as exc:  # noqa: BLE001 -- any failure just becomes an error event
+            return {"type": "error", "message": f"Azure sign-in failed: {exc}"}
+        return {"type": "azure_login_ok", "account": account}
+
+    async def azure_list_deployments(self, msg: dict[str, Any]) -> dict[str, Any]:
+        from ..models.adapters import azure_openai
+
+        try:
+            deployments = await azure_openai.list_deployments(
+                msg["endpoint"], msg.get("api_version", azure_openai.DEFAULT_API_VERSION)
+            )
+        except Exception as exc:  # noqa: BLE001 -- network/auth failures, not bugs
+            return {"type": "error", "message": f"Could not list Azure deployments: {exc}"}
+        return {"type": "azure_deployments", "deployments": deployments}
+
+    async def aws_sso_login(self, msg: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
+        """Device-authorization sign-in: yields the verification code/URL
+        first so the UI can show it immediately, then blocks (via a background
+        thread) until the user confirms in their browser or the code expires."""
+        from ..models.adapters import aws_sso
+
+        start_url, region = msg["start_url"], msg["region"]
+        try:
+            auth = await aws_sso.start_device_authorization(start_url, region)
+        except Exception as exc:  # noqa: BLE001 -- user-facing failure, not a bug
+            yield {"type": "error", "message": f"AWS SSO sign-in failed: {exc}"}
+            return
+
+        yield {
+            "type": "aws_sso_verification",
+            "verification_uri": auth.verification_uri_complete,
+            "user_code": auth.user_code,
+        }
+
+        import webbrowser
+
+        try:
+            webbrowser.open(auth.verification_uri_complete)
+        except Exception:  # noqa: BLE001, S110 -- the UI still shows the link either way
+            pass
+
+        try:
+            await aws_sso.poll_for_token(auth, region, start_url)
+        except Exception as exc:  # noqa: BLE001
+            yield {"type": "error", "message": f"AWS SSO sign-in failed: {exc}"}
+            return
+        yield {"type": "aws_sso_login_ok"}
+
+    async def aws_list_accounts(self, msg: dict[str, Any]) -> dict[str, Any]:
+        from ..models.adapters import aws_sso
+
+        try:
+            accounts = await aws_sso.list_accounts(msg["start_url"], msg["region"])
+        except Exception as exc:  # noqa: BLE001
+            return {"type": "error", "message": f"Could not list AWS accounts: {exc}"}
+        return {"type": "aws_accounts", "accounts": accounts}
+
+    async def aws_list_roles(self, msg: dict[str, Any]) -> dict[str, Any]:
+        from ..models.adapters import aws_sso
+
+        try:
+            roles = await aws_sso.list_account_roles(msg["start_url"], msg["region"], msg["account_id"])
+        except Exception as exc:  # noqa: BLE001
+            return {"type": "error", "message": f"Could not list AWS roles: {exc}"}
+        return {"type": "aws_roles", "roles": roles}
+
+    async def aws_list_models(self, msg: dict[str, Any]) -> dict[str, Any]:
+        """Lists Bedrock foundation models in `region`. With `start_url` given,
+        mints SSO role credentials first; otherwise falls back to boto3's
+        normal default credential chain."""
+        from ..models.adapters import aws_sso, bedrock
+
+        region = msg["region"]
+        creds = None
+        if msg.get("start_url"):
+            try:
+                creds = await aws_sso.get_role_credentials(
+                    msg["start_url"], region, msg["account_id"], msg["role_name"]
+                )
+            except Exception as exc:  # noqa: BLE001
+                return {"type": "error", "message": f"Could not get AWS role credentials: {exc}"}
+        try:
+            models = await bedrock.list_foundation_models(region, creds)
+        except Exception as exc:  # noqa: BLE001
+            return {"type": "error", "message": f"Could not list Bedrock models: {exc}"}
+        return {"type": "aws_models", "models": models}
+
     def hello(self) -> dict[str, Any]:
         return {
             "type": "ready",
@@ -161,38 +273,10 @@ class Session:
                     "local": caps.local,
                     "context_window": caps.context_window,
                     "native_tools": caps.native_tools,
+                    "api_key_env": caps.api_key_env,
                 }
                 for mid, caps in self.gateway.registry.models.items()
             },
-        }
-
-    def list_dir(self, rel: str) -> dict[str, Any]:
-        path = _safe_path(rel)
-        entries = []
-        for child in sorted(path.iterdir(), key=lambda p: (p.is_file(), p.name.lower())):
-            if child.name in _SKIP_DIRS:
-                continue
-            entries.append(
-                {
-                    "name": child.name,
-                    "path": str(child.relative_to(WORKSPACE)).replace("\\", "/"),
-                    "is_dir": child.is_dir(),
-                }
-            )
-        return {"type": "dir_listing", "path": rel, "entries": entries}
-
-    def read_file(self, rel: str) -> dict[str, Any]:
-        path = _safe_path(rel)
-        raw = path.read_bytes()
-        truncated = len(raw) > MAX_PREVIEW_BYTES
-        raw = raw[:MAX_PREVIEW_BYTES]
-        if b"\x00" in raw:
-            return {"type": "file_content", "path": rel, "content": "(binary file)", "truncated": False}
-        return {
-            "type": "file_content",
-            "path": rel,
-            "content": raw.decode("utf-8", errors="replace"),
-            "truncated": truncated,
         }
 
     async def handle_client_message(self, msg: dict[str, Any]) -> AsyncIterator[dict[str, Any]]:
@@ -200,16 +284,29 @@ class Session:
         try:
             if kind == "hello":
                 yield self.hello()
+            elif kind == "reset":
+                yield self.reset()
             elif kind == "chat":
                 async for event in self.run_turn(msg["text"], msg.get("model", "plan")):
                     yield event
-            elif kind == "list_dir":
-                yield self.list_dir(msg.get("path", "."))
-            elif kind == "read_file":
-                yield self.read_file(msg["path"])
+            elif kind == "add_model":
+                yield self.add_model(msg)
+            elif kind == "azure_login":
+                yield await self.azure_login()
+            elif kind == "azure_list_deployments":
+                yield await self.azure_list_deployments(msg)
+            elif kind == "aws_sso_login":
+                async for event in self.aws_sso_login(msg):
+                    yield event
+            elif kind == "aws_list_accounts":
+                yield await self.aws_list_accounts(msg)
+            elif kind == "aws_list_roles":
+                yield await self.aws_list_roles(msg)
+            elif kind == "aws_list_models":
+                yield await self.aws_list_models(msg)
             else:
                 yield {"type": "error", "message": f"unknown message type {kind!r}"}
-        except (KeyError, ValueError, OSError) as exc:
+        except (KeyError, ValueError, OSError, ValidationError) as exc:
             yield {"type": "error", "message": f"{type(exc).__name__}: {exc}"}
 
 

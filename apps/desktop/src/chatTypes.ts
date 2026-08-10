@@ -12,23 +12,24 @@ export type Segment =
   | { kind: "tool"; call: ToolCallEntry };
 
 export type ChatEntry =
-  | { kind: "user"; text: string }
+  | { kind: "user"; text: string; attachments?: string[] }
   | { kind: "assistant"; segments: Segment[]; streaming: boolean }
   | { kind: "error"; message: string };
 
 export type ChatAction =
-  | { type: "user_message"; text: string }
+  | { type: "user_message"; text: string; attachments?: string[] }
   | { type: "text_delta"; text: string }
   | { type: "thinking_delta"; text: string }
   | { type: "tool_call"; call: ToolCallEntry }
   | { type: "tool_result"; callId: string; content: string; isError: boolean }
   | { type: "turn_done" }
-  | { type: "error"; message: string };
+  | { type: "error"; message: string }
+  | { type: "reset" };
 
 export function chatReducer(entries: ChatEntry[], action: ChatAction): ChatEntry[] {
   switch (action.type) {
     case "user_message":
-      return [...entries, { kind: "user", text: action.text }];
+      return [...entries, { kind: "user", text: action.text, attachments: action.attachments }];
 
     case "text_delta":
     case "thinking_delta": {
@@ -77,6 +78,9 @@ export function chatReducer(entries: ChatEntry[], action: ChatAction): ChatEntry
 
     case "error":
       return [...entries, { kind: "error", message: action.message }];
+
+    case "reset":
+      return [];
 
     default:
       return entries;

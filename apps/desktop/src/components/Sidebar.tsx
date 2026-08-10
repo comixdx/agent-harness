@@ -1,21 +1,25 @@
-type Tab = "chat" | "files" | "settings";
+type Tab = "chat" | "settings";
 
 interface Props {
   tab: Tab;
   onTab: (tab: Tab) => void;
   connected: boolean;
+  onNewSession: () => void;
 }
 
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "chat", label: "Chat", icon: "\u{1F4AC}" },
-  { id: "files", label: "Files", icon: "\u{1F4C1}" },
   { id: "settings", label: "Settings", icon: "\u{2699}" },
 ];
 
-export default function Sidebar({ tab, onTab, connected }: Props) {
+export default function Sidebar({ tab, onTab, connected, onNewSession }: Props) {
   return (
     <nav className="sidebar">
       <div className="sidebar-brand">Harness</div>
+      <button className="sidebar-new-session" onClick={onNewSession}>
+        <span>+ New session</span>
+        <kbd>Ctrl N</kbd>
+      </button>
       {TABS.map((t) => (
         <button
           key={t.id}

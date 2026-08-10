@@ -4,10 +4,9 @@ import type { ModelInfo, ServerEvent } from "./types";
 import { chatReducer, type ChatEntry } from "./chatTypes";
 import Sidebar from "./components/Sidebar";
 import Chat from "./components/Chat";
-import FileBrowser from "./components/FileBrowser";
 import Settings from "./components/Settings";
 
-type Tab = "chat" | "files" | "settings";
+type Tab = "chat" | "settings";
 
 interface Usage {
   input_tokens: number;
@@ -25,6 +24,14 @@ export default function App() {
   const [entries, dispatch] = useReducer(chatReducer, [] as ChatEntry[]);
   const [sending, setSending] = useState(false);
   const [usage, setUsage] = useState<Usage>({ input_tokens: 0, output_tokens: 0, cost_usd: 0 });
+  const [configuredKeys, setConfiguredKeys] = useState<string[]>([]);
+
+  useEffect(() => {
+    // Settings manages saving/clearing keys itself; re-check whenever the
+    // user comes back to Chat so the "connect a provider" nudge clears once
+    // they've actually added one, without wiring cross-component state.
+    if (tab === "chat") window.harnessDesktop?.listApiKeys?.().then(setConfiguredKeys);
+  }, [tab]);
 
   useEffect(() => {
     const offStatus = client.onStatus(setConnected);
@@ -59,6 +66,8 @@ export default function App() {
             isError: event.is_error,
           });
           break;
+        case "reset_ok":
+          break;
         case "usage":
           setUsage((prev) => ({
             input_tokens: prev.input_tokens + event.input_tokens,
@@ -84,22 +93,61 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  function handleSend(text: string) {
-    dispatch({ type: "user_message", text });
+  function handleSend(wireText: string, displayText: string, attachmentNames?: string[]) {
+    dispatch({ type: "user_message", text: displayText, attachments: attachmentNames });
     setSending(true);
-    client.chat(text, selectedModel);
+    client.chat(wireText, selectedModel);
   }
+
+  function handleNewSession() {
+    dispatch({ type: "reset" });
+    setUsage({ input_tokens: 0, output_tokens: 0, cost_usd: 0 });
+    setSending(false);
+    client.reset();
+    setTab("chat");
+  }
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        handleNewSession();
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const hostedEnvVars = new Set(
+    Object.values(models)
+      .map((m) => m.api_key_env)
+      .filter((env): env is string => !!env),
+  );
+  const needsProviderKey =
+    hostedEnvVars.size > 0 && !configuredKeys.some((env) => hostedEnvVars.has(env));
 
   return (
     <div className="app">
-      <Sidebar tab={tab} onTab={setTab} connected={connected} />
+      <Sidebar tab={tab} onTab={setTab} connected={connected} onNewSession={handleNewSession} />
       <main className="main">
         {tab === "chat" && (
-          <Chat entries={entries} sending={sending} onSend={handleSend} usage={usage} model={selectedModel} />
+          <Chat
+            entries={entries}
+            sending={sending}
+            onSend={handleSend}
+            usage={usage}
+            model={selectedModel}
+            roles={roles}
+            models={models}
+            onSelectModel={setSelectedModel}
+            needsProviderKey={needsProviderKey}
+            onOpenSettings={() => setTab("settings")}
+          />
         )}
-        {tab === "files" && <FileBrowser client={client} />}
         {tab === "settings" && (
           <Settings
+            client={client}
             roles={roles}
             models={models}
             selectedModel={selectedModel}

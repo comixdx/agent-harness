@@ -5,6 +5,10 @@ __pycache__/
 .env
 uv.lock
 
+# Desktop app: files attached via the "+" button that needed a workspace
+# copy (docx/xlsx/pdf/images) so the read/edit tools could reach them.
+.harness-attachments/
+
 # graphify-out/ itself is meant to be committed (graph.json is the team's
 # shared map); only the local cost log and the rebuildable AST cache are
 # machine-specific / repo-bloat, so skip those.
