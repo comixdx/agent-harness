@@ -13,7 +13,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from ..registry import registry
-from .fs import _resolve
+from .fs import _resolve, prepare_path
 
 
 class ReadPdfArgs(BaseModel):
@@ -48,8 +48,7 @@ def merge_pdf(args: MergePdfArgs) -> str:
     writer = pypdf.PdfWriter()
     for p in args.paths:
         writer.append(str(_resolve(p)))
-    target = _resolve(args.output_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
+    target = prepare_path(args.output_path)
     with target.open("wb") as f:
         writer.write(f)
     return f"merged {len(args.paths)} file(s) into {args.output_path}"
@@ -73,8 +72,7 @@ def split_pdf(args: SplitPdfArgs) -> str:
     writer = pypdf.PdfWriter()
     for i in range(args.start_page - 1, args.end_page):
         writer.add_page(reader.pages[i])
-    target = _resolve(args.output_path)
-    target.parent.mkdir(parents=True, exist_ok=True)
+    target = prepare_path(args.output_path)
     with target.open("wb") as f:
         writer.write(f)
     return f"wrote pages {args.start_page}-{args.end_page} to {args.output_path}"
@@ -97,8 +95,86 @@ def rotate_pdf(args: RotatePdfArgs) -> str:
     for page in reader.pages:
         page.rotate(args.degrees)
         writer.add_page(page)
-    target = _resolve(args.output_path or args.path)
-    target.parent.mkdir(parents=True, exist_ok=True)
+    target = prepare_path(args.output_path or args.path)
     with target.open("wb") as f:
         writer.write(f)
     return f"rotated {len(reader.pages)} page(s) by {args.degrees} degrees -> {args.output_path or args.path}"
+
+
+class ProtectPdfArgs(BaseModel):
+    path: str
+    password: str = Field(description="Password required to open the PDF")
+    output_path: str | None = Field(default=None, description="Defaults to overwriting the input path")
+
+
+@registry.register(
+    "protect_pdf",
+    "Password-protect a PDF so it can't be opened without the given password.",
+    ProtectPdfArgs,
+    permission="write",
+)
+def protect_pdf(args: ProtectPdfArgs) -> str:
+    import pypdf
+
+    writer = pypdf.PdfWriter(clone_from=str(_resolve(args.path)))
+    writer.encrypt(args.password)
+    target = prepare_path(args.output_path or args.path)
+    with target.open("wb") as f:
+        writer.write(f)
+    return f"password-protected -> {args.output_path or args.path}"
+
+
+class ReadPdfMetadataArgs(BaseModel):
+    path: str
+
+
+@registry.register(
+    "read_pdf_metadata",
+    "Read a PDF's document info metadata: title, author, subject, and creator.",
+    ReadPdfMetadataArgs,
+)
+def read_pdf_metadata(args: ReadPdfMetadataArgs) -> str:
+    import pypdf
+
+    reader = pypdf.PdfReader(str(_resolve(args.path)))
+    meta = reader.metadata
+    if not meta:
+        return "(no metadata)"
+    fields = {
+        "title": meta.title,
+        "author": meta.author,
+        "subject": meta.subject,
+        "creator": meta.creator,
+    }
+    lines = [f"{k}: {v}" for k, v in fields.items() if v]
+    return "\n".join(lines) if lines else "(no metadata)"
+
+
+class WritePdfMetadataArgs(BaseModel):
+    path: str
+    title: str | None = None
+    author: str | None = None
+    subject: str | None = None
+
+
+@registry.register(
+    "write_pdf_metadata",
+    "Set a PDF's title, author, and/or subject metadata, leaving unspecified "
+    "fields and the document content untouched.",
+    WritePdfMetadataArgs,
+    permission="write",
+)
+def write_pdf_metadata(args: WritePdfMetadataArgs) -> str:
+    import pypdf
+
+    target = _resolve(args.path)
+    writer = pypdf.PdfWriter(clone_from=str(target))
+    updates = {
+        k: v
+        for k, v in {"/Title": args.title, "/Author": args.author, "/Subject": args.subject}.items()
+        if v is not None
+    }
+    writer.add_metadata(updates)
+    with target.open("wb") as f:
+        writer.write(f)
+    return f"updated metadata ({', '.join(updates)}) in {args.path}"

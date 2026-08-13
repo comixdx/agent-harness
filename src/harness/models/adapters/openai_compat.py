@@ -154,8 +154,10 @@ class OpenAICompatAdapter:
                         if content := delta.get("content"):
                             yield Delta(kind="text", text=content)
 
-                        # DeepSeek-style separate reasoning channel
-                        if reasoning := delta.get("reasoning_content"):
+                        # Separate reasoning channel -- field name varies by
+                        # server: DeepSeek uses reasoning_content, Ollama uses
+                        # reasoning.
+                        if reasoning := (delta.get("reasoning_content") or delta.get("reasoning")):
                             yield Delta(kind="thinking", text=reasoning)
 
                         for tc in delta.get("tool_calls") or []:

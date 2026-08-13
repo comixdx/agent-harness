@@ -23,6 +23,7 @@ export default function App() {
   const [tab, setTab] = useState<Tab>("chat");
   const [entries, dispatch] = useReducer(chatReducer, [] as ChatEntry[]);
   const [sending, setSending] = useState(false);
+  const [lastActivityAt, setLastActivityAt] = useState<number | null>(null);
   const [usage, setUsage] = useState<Usage>({ input_tokens: 0, output_tokens: 0, cost_usd: 0 });
   const [configuredKeys, setConfiguredKeys] = useState<string[]>([]);
 
@@ -36,6 +37,10 @@ export default function App() {
   useEffect(() => {
     const offStatus = client.onStatus(setConnected);
     const offEvent = client.onEvent((event: ServerEvent) => {
+      // Any event but the initial handshake means the backend is actively
+      // working a turn -- used to detect long silent gaps (a local model
+      // "thinking" with nothing streamed) vs. a genuinely stalled UI.
+      if (event.type !== "ready") setLastActivityAt(Date.now());
       switch (event.type) {
         case "ready":
           setRoles(event.roles);
@@ -78,10 +83,12 @@ export default function App() {
         case "turn_done":
           dispatch({ type: "turn_done" });
           setSending(false);
+          setLastActivityAt(null);
           break;
         case "error":
           dispatch({ type: "error", message: event.message });
           setSending(false);
+          setLastActivityAt(null);
           break;
       }
     });
@@ -96,6 +103,7 @@ export default function App() {
   function handleSend(wireText: string, displayText: string, attachmentNames?: string[]) {
     dispatch({ type: "user_message", text: displayText, attachments: attachmentNames });
     setSending(true);
+    setLastActivityAt(Date.now());
     client.chat(wireText, selectedModel);
   }
 
@@ -103,6 +111,7 @@ export default function App() {
     dispatch({ type: "reset" });
     setUsage({ input_tokens: 0, output_tokens: 0, cost_usd: 0 });
     setSending(false);
+    setLastActivityAt(null);
     client.reset();
     setTab("chat");
   }
@@ -135,6 +144,7 @@ export default function App() {
           <Chat
             entries={entries}
             sending={sending}
+            lastActivityAt={lastActivityAt}
             onSend={handleSend}
             usage={usage}
             model={selectedModel}

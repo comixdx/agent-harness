@@ -32,7 +32,9 @@ def read_xlsx(args: ReadXlsxArgs) -> str:
         if i > args.max_rows:
             lines.append(f"... ({ws.max_row - args.max_rows} more rows)")
             break
-        lines.append("\t".join("" if c is None else str(c) for c in row))
+        # Improved visibility for LLMs by using clear labels and separators
+        cells = ["''" if c is None else str(c) for c in row]
+        lines.append(f"Row {i}: " + " | ".join(cells))
     return "\n".join(lines)
 
 
@@ -92,3 +94,59 @@ def write_xlsx_sheet(args: WriteXlsxSheetArgs) -> str:
     target.parent.mkdir(parents=True, exist_ok=True)
     wb.save(str(target))
     return f"wrote {len(args.rows)} row(s) to sheet {args.sheet!r} in {args.path}"
+
+
+class DeleteXlsxSheetArgs(BaseModel):
+    path: str
+    sheet: str
+
+
+@registry.register(
+    "delete_xlsx_sheet",
+    "Delete a sheet from an existing Excel workbook.",
+    DeleteXlsxSheetArgs,
+    permission="write",
+)
+def delete_xlsx_sheet(args: DeleteXlsxSheetArgs) -> str:
+    import openpyxl
+
+    target = _resolve(args.path)
+    wb = openpyxl.load_workbook(str(target))
+    if args.sheet not in wb.sheetnames:
+        return f"sheet {args.sheet!r} not found; sheets are: {', '.join(wb.sheetnames)}"
+    if len(wb.sheetnames) == 1:
+        return f"can't delete {args.sheet!r}: it's the only sheet in the workbook"
+    del wb[args.sheet]
+    wb.save(str(target))
+    return f"deleted sheet {args.sheet!r} from {args.path}"
+
+
+class FindReplaceXlsxArgs(BaseModel):
+    path: str
+    find: str
+    replace: str
+    sheet: str | None = Field(default=None, description="Sheet name; defaults to the active sheet")
+
+
+@registry.register(
+    "find_and_replace_xlsx",
+    "Replace every occurrence of a text string with another, across all "
+    "text cells of one sheet in an existing Excel workbook. Only touches "
+    "string-valued cells -- numbers and formulas are left alone.",
+    FindReplaceXlsxArgs,
+    permission="write",
+)
+def find_and_replace_xlsx(args: FindReplaceXlsxArgs) -> str:
+    import openpyxl
+
+    target = _resolve(args.path)
+    wb = openpyxl.load_workbook(str(target))
+    ws = wb[args.sheet] if args.sheet else wb.active
+    count = 0
+    for row in ws.iter_rows():
+        for cell in row:
+            if isinstance(cell.value, str) and args.find in cell.value:
+                count += cell.value.count(args.find)
+                cell.value = cell.value.replace(args.find, args.replace)
+    wb.save(str(target))
+    return f"replaced {count} occurrence(s) of {args.find!r} in sheet {ws.title!r} of {args.path}"

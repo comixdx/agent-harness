@@ -3,6 +3,7 @@ import type { ChatEntry } from "../chatTypes";
 import type { AttachedFile, ModelInfo } from "../types";
 import ToolCallCard from "./ToolCallCard";
 import AssistantText from "./AssistantText";
+import ThinkingBlock from "./ThinkingBlock";
 
 interface Usage {
   input_tokens: number;
@@ -13,6 +14,7 @@ interface Usage {
 interface Props {
   entries: ChatEntry[];
   sending: boolean;
+  lastActivityAt: number | null;
   onSend: (wireText: string, displayText: string, attachmentNames?: string[]) => void;
   usage: Usage;
   model: string;
@@ -21,6 +23,33 @@ interface Props {
   onSelectModel: (role: string) => void;
   needsProviderKey: boolean;
   onOpenSettings: () => void;
+}
+
+// Local models can go silent for minutes while "thinking" -- nothing streams
+// during that stretch, so without this the UI is indistinguishable from a
+// hang. Ticks once a second and only renders once the gap is long enough to
+// be worth reassurance.
+const STILL_WORKING_THRESHOLD_MS = 6000;
+
+function WorkingIndicator({ sending, lastActivityAt }: { sending: boolean; lastActivityAt: number | null }) {
+  const [, tick] = useState(0);
+
+  useEffect(() => {
+    if (!sending || lastActivityAt == null) return;
+    const id = setInterval(() => tick((n) => n + 1), 1000);
+    return () => clearInterval(id);
+  }, [sending, lastActivityAt]);
+
+  if (!sending || lastActivityAt == null) return null;
+  const elapsedSeconds = Math.floor((Date.now() - lastActivityAt) / 1000);
+  if (elapsedSeconds * 1000 < STILL_WORKING_THRESHOLD_MS) return null;
+
+  return (
+    <div className="working-indicator">
+      Still working -- {elapsedSeconds}s since the last update. Local models can go quiet for a while when
+      &ldquo;thinking.&rdquo;
+    </div>
+  );
 }
 
 function buildWireText(draft: string, attachments: AttachedFile[]): string {
@@ -41,6 +70,7 @@ function buildWireText(draft: string, attachments: AttachedFile[]): string {
 export default function Chat({
   entries,
   sending,
+  lastActivityAt,
   onSend,
   usage,
   model,
@@ -129,7 +159,9 @@ export default function Chat({
                 if (seg.kind === "text") {
                   return <AssistantText key={j} text={seg.text} suggestedPath={lastAttachmentPath} />;
                 }
-                if (seg.kind === "thinking") return <p key={j} className="thinking">{seg.text}</p>;
+                if (seg.kind === "thinking") {
+                  return <ThinkingBlock key={j} text={seg.text} startedAt={seg.startedAt} endedAt={seg.endedAt} />;
+                }
                 return <ToolCallCard key={j} call={seg.call} />;
               })}
               {entry.streaming && <span className="cursor" />}
@@ -137,6 +169,7 @@ export default function Chat({
           );
         })}
       </div>
+      <WorkingIndicator sending={sending} lastActivityAt={lastActivityAt} />
       <div className="composer">
         {attachments.length > 0 && (
           <div className="attachment-chips attachment-chips-draft">

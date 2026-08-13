@@ -65,6 +65,7 @@ test("copies xlsx, pdf, and image attachments to their matching tools", () => {
   const cases: Array<[string, string]> = [
     ["budget.xlsx", "read_xlsx"],
     ["scan.pdf", "read_pdf"],
+    ["deck.pptx", "read_pptx"],
     ["photo.png", "read_image"],
     ["photo.jpg", "read_image"],
   ];

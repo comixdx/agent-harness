@@ -3,13 +3,19 @@ import pytest
 
 from harness.tools.builtin.pdf import (
     MergePdfArgs,
+    ProtectPdfArgs,
     ReadPdfArgs,
+    ReadPdfMetadataArgs,
     RotatePdfArgs,
     SplitPdfArgs,
+    WritePdfMetadataArgs,
     merge_pdf,
+    protect_pdf,
     read_pdf,
+    read_pdf_metadata,
     rotate_pdf,
     split_pdf,
+    write_pdf_metadata,
 )
 
 
@@ -91,3 +97,35 @@ def test_rotate_pdf_rejects_non_90_multiple(tmp_path):
 def test_read_pdf_rejects_path_escaping_workspace():
     with pytest.raises(ValueError, match="escapes workspace"):
         read_pdf(ReadPdfArgs(path="../../etc/passwd.pdf"))
+
+
+def test_protect_pdf_requires_password_to_reopen(tmp_path):
+    _make_pdf(tmp_path, "doc.pdf", 1)
+
+    result = protect_pdf(ProtectPdfArgs(path="doc.pdf", password="secret"))
+
+    assert "password-protected" in result
+    reader = pypdf.PdfReader(str(tmp_path / "doc.pdf"))
+    assert reader.is_encrypted
+    reader.decrypt("secret")
+    assert len(reader.pages) == 1
+
+
+def test_read_pdf_metadata_reports_empty_when_none(tmp_path):
+    _make_pdf(tmp_path, "doc.pdf", 1)
+
+    text = read_pdf_metadata(ReadPdfMetadataArgs(path="doc.pdf"))
+
+    assert text == "(no metadata)"
+
+
+def test_write_pdf_metadata_sets_fields_then_read_reports_them(tmp_path):
+    _make_pdf(tmp_path, "doc.pdf", 1)
+
+    result = write_pdf_metadata(WritePdfMetadataArgs(path="doc.pdf", title="My Report", author="Alex"))
+
+    assert "/Title" in result
+    assert "/Author" in result
+    text = read_pdf_metadata(ReadPdfMetadataArgs(path="doc.pdf"))
+    assert "title: My Report" in text
+    assert "author: Alex" in text

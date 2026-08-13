@@ -109,6 +109,22 @@ ipcMain.handle("dialog:save-file", async (_event, suggestedPath: string, content
   return result.filePath;
 });
 
+// Exports a file a tool wrote inside the workspace (e.g. a modified .docx)
+// out to a location the user picks -- the write itself already happened
+// through a Python tool, which resolved and validated the path stays inside
+// the workspace (fs.py's _resolve), so this just copies the bytes out.
+ipcMain.handle("dialog:export-file", async (_event, workspaceRelativePath: string) => {
+  if (!win) return null;
+  const resolved = path.resolve(REPO_ROOT, workspaceRelativePath);
+  const workspacePrefix = path.resolve(REPO_ROOT) + path.sep;
+  if (!resolved.startsWith(workspacePrefix) || !fs.existsSync(resolved)) return null;
+
+  const result = await dialog.showSaveDialog(win, { defaultPath: path.basename(resolved) });
+  if (result.canceled || !result.filePath) return null;
+  fs.copyFileSync(resolved, result.filePath);
+  return result.filePath;
+});
+
 ipcMain.handle("keys:list", () => listStoredKeyNames(keysPath));
 
 ipcMain.handle("keys:set", async (_event, envVar: string, value: string) => {
@@ -121,6 +137,24 @@ ipcMain.handle("keys:clear", async (_event, envVar: string) => {
   clearKey(keysPath, envVar);
   await restartBackend();
   return true;
+});
+
+// Pings Ollama's local REST API directly from the main process -- the
+// renderer has no network access to arbitrary hosts, and localhost:11434
+// isn't reachable through the WebSocket protocol the backend speaks.
+ipcMain.handle("ollama:detect", async () => {
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 2000);
+    const res = await fetch("http://localhost:11434/api/tags", { signal: controller.signal });
+    clearTimeout(timeout);
+    if (!res.ok) return { available: false, models: [] };
+    const data = (await res.json()) as { models?: { name: string }[] };
+    const tags = (data.models ?? []).map((m) => m.name).sort();
+    return { available: true, models: tags };
+  } catch {
+    return { available: false, models: [] };
+  }
 });
 
 app.whenReady().then(() => {

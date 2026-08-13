@@ -30,6 +30,9 @@ export default function Settings({ client, roles, models, selectedModel, onSelec
   const [form, setForm] = useState(DEFAULT_FORM);
   const [status, setStatus] = useState<"idle" | "pending" | "success" | "error">("idle");
   const [statusMessage, setStatusMessage] = useState("");
+  const [ollamaStatus, setOllamaStatus] = useState<"idle" | "checking" | "done">("idle");
+  const [ollamaAvailable, setOllamaAvailable] = useState(false);
+  const [ollamaModels, setOllamaModels] = useState<string[]>([]);
 
   const providerKeys = useMemo(() => {
     const envVars = new Set<string>();
@@ -39,36 +42,69 @@ export default function Settings({ client, roles, models, selectedModel, onSelec
     return Array.from(envVars).map((envVar) => ({ envVar, label: friendlyProviderName(envVar) }));
   }, [models]);
 
-  function submitAddModel() {
-    if (!form.id.trim() || !form.model.trim()) return;
+  function registerModel(
+    id: string,
+    fields: Record<string, unknown>,
+    apiKeyEnv?: string,
+    apiKeyValue?: string,
+    onSuccess?: () => void,
+  ) {
     setStatus("pending");
-    const addedId = form.id.trim();
-    const apiKeyValue = form.apiKey.trim();
-    const envVar = apiKeyValue ? deriveEnvVarName(addedId) : undefined;
     const off = client.onEvent((event: ServerEvent) => {
       if (event.type !== "ready" && event.type !== "error") return;
       off();
       if (event.type === "ready") {
-        if (envVar && apiKeyValue) {
-          window.harnessDesktop?.setApiKey?.(envVar, apiKeyValue);
+        if (apiKeyEnv && apiKeyValue) {
+          window.harnessDesktop?.setApiKey?.(apiKeyEnv, apiKeyValue);
         }
         setStatus("success");
-        setStatusMessage(`Registered ${addedId}. Select it from the chat composer.`);
-        setForm(DEFAULT_FORM);
+        setStatusMessage(`Registered ${id}. Select it from the chat composer.`);
+        onSuccess?.();
       } else {
         setStatus("error");
         setStatusMessage(event.message);
       }
     });
-    client.addModel({
-      id: addedId,
+    client.addModel({ id, ...fields, ...(apiKeyEnv ? { api_key_env: apiKeyEnv } : {}) });
+  }
+
+  function submitAddModel() {
+    if (!form.id.trim() || !form.model.trim()) return;
+    const addedId = form.id.trim();
+    const apiKeyValue = form.apiKey.trim();
+    const envVar = apiKeyValue ? deriveEnvVarName(addedId) : undefined;
+    registerModel(
+      addedId,
+      {
+        provider: "openai_compat",
+        model: form.model.trim(),
+        base_url: form.baseUrl.trim(),
+        context_window: Number(form.contextWindow) || 32768,
+        native_tools: form.nativeTools,
+        structured_output: true,
+      },
+      envVar,
+      apiKeyValue,
+      () => setForm(DEFAULT_FORM),
+    );
+  }
+
+  async function detectOllama() {
+    setOllamaStatus("checking");
+    const result = await window.harnessDesktop?.detectOllama?.();
+    setOllamaAvailable(result?.available ?? false);
+    setOllamaModels(result?.models ?? []);
+    setOllamaStatus("done");
+  }
+
+  function addOllamaModel(tag: string) {
+    registerModel(`ollama/${tag}`, {
       provider: "openai_compat",
-      model: form.model.trim(),
-      base_url: form.baseUrl.trim(),
-      context_window: Number(form.contextWindow) || 32768,
-      native_tools: form.nativeTools,
+      model: tag,
+      base_url: "http://localhost:11434/v1",
+      context_window: 32768,
+      native_tools: true,
       structured_output: true,
-      ...(envVar ? { api_key_env: envVar } : {}),
     });
   }
 
@@ -113,6 +149,35 @@ export default function Settings({ client, roles, models, selectedModel, onSelec
           Together, etc.), point the base URL at their endpoint and paste an API key -- it&rsquo;ll show up
           above the next time you open this tab.
         </p>
+        <div className="ollama-detect">
+          <button onClick={detectOllama} disabled={ollamaStatus === "checking"}>
+            {ollamaStatus === "checking" ? "Checking…" : "Autodetect Ollama"}
+          </button>
+          {ollamaStatus === "done" && !ollamaAvailable && (
+            <p className="add-model-status add-model-error">
+              Couldn&rsquo;t reach Ollama at localhost:11434 -- make sure it&rsquo;s running.
+            </p>
+          )}
+          {ollamaStatus === "done" && ollamaAvailable && ollamaModels.length === 0 && (
+            <p className="muted">Ollama is running but has no models pulled yet.</p>
+          )}
+          {ollamaStatus === "done" && ollamaAvailable && ollamaModels.length > 0 && (
+            <ul className="cloud-provider-list">
+              {ollamaModels.map((tag) => {
+                const id = `ollama/${tag}`;
+                const alreadyAdded = id in models;
+                return (
+                  <li key={tag}>
+                    <span>{tag}</span>
+                    <button onClick={() => addOllamaModel(tag)} disabled={alreadyAdded || status === "pending"}>
+                      {alreadyAdded ? "Added" : "Add"}
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
         <div className="add-model-form">
           <label>
             Harness ID

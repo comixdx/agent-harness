@@ -19,6 +19,12 @@ def _resolve(rel: str) -> Path:
     return path
 
 
+def prepare_path(rel: str) -> Path:
+    path = _resolve(rel)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    return path
+
+
 class ReadArgs(BaseModel):
     path: str = Field(description="Path relative to the workspace root")
     max_lines: int = Field(default=400, description="Truncate after this many lines")

@@ -8,7 +8,7 @@ export interface ToolCallEntry {
 
 export type Segment =
   | { kind: "text"; text: string }
-  | { kind: "thinking"; text: string }
+  | { kind: "thinking"; text: string; startedAt: number; endedAt: number | null }
   | { kind: "tool"; call: ToolCallEntry };
 
 export type ChatEntry =
@@ -26,6 +26,17 @@ export type ChatAction =
   | { type: "error"; message: string }
   | { type: "reset" };
 
+// A thinking segment closes (gets its endedAt stamped) the moment anything
+// else starts after it -- another segment kind, or the turn finishing. Until
+// then it's still "live" and its elapsed time keeps counting up in the UI.
+function closeOpenThinking(segments: Segment[]): Segment[] {
+  const last = segments[segments.length - 1];
+  if (last?.kind === "thinking" && last.endedAt == null) {
+    return [...segments.slice(0, -1), { ...last, endedAt: Date.now() }];
+  }
+  return segments;
+}
+
 export function chatReducer(entries: ChatEntry[], action: ChatAction): ChatEntry[] {
   switch (action.type) {
     case "user_message":
@@ -38,23 +49,28 @@ export function chatReducer(entries: ChatEntry[], action: ChatAction): ChatEntry
       if (last?.kind === "assistant" && last.streaming) {
         const segs = last.segments;
         const lastSeg = segs[segs.length - 1];
-        const newSegs: Segment[] =
-          lastSeg && lastSeg.kind === segKind
-            ? [...segs.slice(0, -1), { ...lastSeg, text: lastSeg.text + action.text } as Segment]
-            : [...segs, { kind: segKind, text: action.text } as Segment];
-        return [...entries.slice(0, -1), { ...last, segments: newSegs }];
+        if (lastSeg && lastSeg.kind === segKind) {
+          const grown: Segment = { ...lastSeg, text: lastSeg.text + action.text } as Segment;
+          return [...entries.slice(0, -1), { ...last, segments: [...segs.slice(0, -1), grown] }];
+        }
+        const newSeg: Segment =
+          segKind === "thinking"
+            ? { kind: "thinking", text: action.text, startedAt: Date.now(), endedAt: null }
+            : { kind: "text", text: action.text };
+        return [...entries.slice(0, -1), { ...last, segments: [...closeOpenThinking(segs), newSeg] }];
       }
-      return [
-        ...entries,
-        { kind: "assistant", streaming: true, segments: [{ kind: segKind, text: action.text } as Segment] },
-      ];
+      const newSeg: Segment =
+        segKind === "thinking"
+          ? { kind: "thinking", text: action.text, startedAt: Date.now(), endedAt: null }
+          : { kind: "text", text: action.text };
+      return [...entries, { kind: "assistant", streaming: true, segments: [newSeg] }];
     }
 
     case "tool_call": {
       const last = entries[entries.length - 1];
       const seg: Segment = { kind: "tool", call: action.call };
       if (last?.kind === "assistant" && last.streaming) {
-        return [...entries.slice(0, -1), { ...last, segments: [...last.segments, seg] }];
+        return [...entries.slice(0, -1), { ...last, segments: [...closeOpenThinking(last.segments), seg] }];
       }
       return [...entries, { kind: "assistant", streaming: true, segments: [seg] }];
     }
@@ -73,7 +89,7 @@ export function chatReducer(entries: ChatEntry[], action: ChatAction): ChatEntry
     case "turn_done": {
       const last = entries[entries.length - 1];
       if (last?.kind !== "assistant") return entries;
-      return [...entries.slice(0, -1), { ...last, streaming: false }];
+      return [...entries.slice(0, -1), { ...last, segments: closeOpenThinking(last.segments), streaming: false }];
     }
 
     case "error":

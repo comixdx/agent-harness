@@ -1,9 +1,13 @@
 import pytest
 
 from harness.tools.builtin.xlsx import (
+    DeleteXlsxSheetArgs,
+    FindReplaceXlsxArgs,
     ReadXlsxArgs,
     WriteXlsxCellArgs,
     WriteXlsxSheetArgs,
+    delete_xlsx_sheet,
+    find_and_replace_xlsx,
     read_xlsx,
     write_xlsx_cell,
     write_xlsx_sheet,
@@ -66,3 +70,44 @@ def test_read_xlsx_truncates_after_max_rows():
 def test_read_xlsx_rejects_path_escaping_workspace():
     with pytest.raises(ValueError, match="escapes workspace"):
         read_xlsx(ReadXlsxArgs(path="../../etc/passwd.xlsx"))
+
+
+def test_delete_xlsx_sheet_removes_it():
+    write_xlsx_sheet(WriteXlsxSheetArgs(path="report.xlsx", sheet="Q1", rows=[["a"]]))
+    write_xlsx_sheet(WriteXlsxSheetArgs(path="report.xlsx", sheet="Q2", rows=[["b"]]))
+
+    result = delete_xlsx_sheet(DeleteXlsxSheetArgs(path="report.xlsx", sheet="Q1"))
+
+    assert "deleted sheet 'Q1'" in result
+    text = read_xlsx(ReadXlsxArgs(path="report.xlsx", sheet="Q2"))
+    assert "Q1" not in text
+
+
+def test_delete_xlsx_sheet_refuses_to_delete_the_only_sheet():
+    write_xlsx_sheet(WriteXlsxSheetArgs(path="report.xlsx", sheet="Q1", rows=[["a"]]))
+
+    result = delete_xlsx_sheet(DeleteXlsxSheetArgs(path="report.xlsx", sheet="Q1"))
+
+    assert "only sheet" in result
+
+
+def test_delete_xlsx_sheet_missing_sheet_reports_error_without_raising():
+    write_xlsx_sheet(WriteXlsxSheetArgs(path="report.xlsx", sheet="Q1", rows=[["a"]]))
+
+    result = delete_xlsx_sheet(DeleteXlsxSheetArgs(path="report.xlsx", sheet="Missing"))
+
+    assert "not found" in result
+
+
+def test_find_and_replace_xlsx_replaces_string_cells_only():
+    write_xlsx_sheet(
+        WriteXlsxSheetArgs(path="report.xlsx", sheet="Q1", rows=[["hello", "hello world", 42]])
+    )
+
+    result = find_and_replace_xlsx(FindReplaceXlsxArgs(path="report.xlsx", sheet="Q1", find="hello", replace="hi"))
+
+    assert "replaced 2 occurrence" in result
+    text = read_xlsx(ReadXlsxArgs(path="report.xlsx", sheet="Q1"))
+    assert "hi" in text
+    assert "hi world" in text
+    assert "42" in text  # numeric cell untouched

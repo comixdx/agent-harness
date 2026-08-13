@@ -26,6 +26,7 @@ const DOCUMENT_TOOLS: Record<string, string> = {
   ".docx": "read_docx",
   ".xlsx": "read_xlsx",
   ".pdf": "read_pdf",
+  ".pptx": "read_pptx",
   ".png": "read_image",
   ".jpg": "read_image",
   ".jpeg": "read_image",
@@ -67,7 +68,7 @@ export function readAttachedFile(filePath: string, workspaceRoot: string): Attac
     return {
       path: filePath,
       name: path.basename(filePath),
-      content: `Copied into the workspace at "${workspacePath}". Use the ${tool} tool (and its companion write/edit tools) to work with it.`,
+      content: `Copied into the workspace at "${workspacePath}". Use the ${tool} tool to read it. If the request below asks you to change it, you must also call the matching write/edit tool afterward -- reading it is not enough to complete the task.`,
       truncated: false,
       kind: "document",
       workspacePath,

@@ -24,6 +24,11 @@ export type ServerEvent =
   | { type: "aws_roles"; roles: string[] }
   | { type: "aws_models"; models: { model_id: string; model_name: string }[] };
 
+export interface OllamaDetectResult {
+  available: boolean;
+  models: string[];
+}
+
 export interface AttachedFile {
   path: string;
   name: string;
@@ -39,9 +44,11 @@ declare global {
       wsUrl: string;
       pickFiles?: () => Promise<AttachedFile[]>;
       saveFile?: (suggestedPath: string, content: string) => Promise<string | null>;
+      exportFile?: (workspaceRelativePath: string) => Promise<string | null>;
       listApiKeys?: () => Promise<string[]>;
       setApiKey?: (envVar: string, value: string) => Promise<boolean>;
       clearApiKey?: (envVar: string) => Promise<boolean>;
+      detectOllama?: () => Promise<OllamaDetectResult>;
     };
   }
 }
